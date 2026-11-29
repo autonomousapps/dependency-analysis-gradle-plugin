@@ -13,6 +13,7 @@ import com.google.common.graph.GraphBuilder
  * dependency graphs).
  *
  * @see <a href="http://www.hipersoft.rice.edu/grads/publications/dom14.pdf">A Simple, Fast Dominance Algorithm.</a>
+ * @see <a href="https://github.com/autonomousapps/dependency-analysis-gradle-plugin/blob/main/graph-support/docs/dom14.pdf">A Simple, Fast Dominance Algorithm.</a>
  */
 public class DominanceTree<N : Any>(
   public val backingGraph: Graph<N>,
