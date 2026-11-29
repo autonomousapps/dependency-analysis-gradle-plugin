@@ -162,7 +162,7 @@ internal class KotlinMagicFinder(
     val metadataVisitor = KotlinMetadataVisitor(logger)
     classReader.accept(metadataVisitor, 0)
 
-    var packageName: String = ""
+    var packageName = ""
     var inlineMembers: Set<String>? = null
     var typealiases: Set<TypealiasCapability.Typealias.Alias>? = null
 
