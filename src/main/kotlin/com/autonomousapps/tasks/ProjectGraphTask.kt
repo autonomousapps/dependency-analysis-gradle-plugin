@@ -37,8 +37,9 @@ public abstract class ProjectGraphTask : DefaultTask() {
 
     // Print a message so users know how to do something with the generated .gv files.
     val msg = buildString {
-      // convert ":foo:bar" to "foo-bar.svg"
-      val svgName = projectPath.get().removePrefix(":").replace(':', '-') + ".svg"
+      // convert ":foo:bar" to "foo-bar.svg" and ":" to "root.svg"
+      val base = projectPath.get().removePrefix(":").replace(':', '-').ifEmpty { "root" }
+      val svgName = "$base.svg"
 
       // Get relative paths to output for more readable logging
       val rootPath = rootDir.get().asFile
