@@ -8,6 +8,19 @@ import com.google.common.graph.Graphs as GuavaGraphs
 public object Graphs {
 
   /**
+   * Return the [DominanceTree] representation of `this` [Graph], using [root] as the root.
+   *
+   * @see [dominatorTree]
+   */
+  public fun <N : Any> Graph<N>.dominanceTree(): DominanceTree<N> = DominanceTree(this)
+
+  /**
+   * Return the [dominator tree][DominanceTree] representation of `this` [Graph], using [root] as the root. Identical to
+   * [dominanceTree], but uses the correct mathematical terminology.
+   */
+  public fun <N : Any> Graph<N>.dominatorTree(): DominanceTree<N> = DominanceTree(this)
+
+  /**
    * Find the [lowest common ancestor](https://en.wikipedia.org/wiki/Lowest_common_ancestor) of [nodes] in
    * [this graph][this] with [root].
    *
