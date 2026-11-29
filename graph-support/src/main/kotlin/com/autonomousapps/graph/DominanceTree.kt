@@ -8,9 +8,9 @@ import com.google.common.graph.Graph
 import com.google.common.graph.GraphBuilder
 
 /**
- * Used to compute a dominance tree from [backingGraph] rooted on [root]. Note that the algorithm is supposed to be general to
- * directed graphs, but has only been tested against acyclic directed graphs with a single entry point (i.e., dependency
- * graphs).
+ * Used to compute a dominance tree from [backingGraph] rooted on [root]. Note that the algorithm is supposed to be
+ * general to directed graphs, but has only been tested against acyclic directed graphs with a single entry point (i.e.,
+ * dependency graphs).
  *
  * @see <a href="http://www.hipersoft.rice.edu/grads/publications/dom14.pdf">A Simple, Fast Dominance Algorithm.</a>
  */
