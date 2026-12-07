@@ -54,7 +54,7 @@ internal class Configurer(
 
         jvmArgumentProviders += RepoAndVersionArgumentProvider(
           repo = extension.funcTestRepo.invariantSeparatorsPath,
-          version = version.toString(),
+          version = provider { version.toString() },
         )
       }
     }
