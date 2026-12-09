@@ -28,7 +28,12 @@ public abstract class BuildHealthPlugin : Plugin<Settings> {
     GlobalDslService.of(target.gradle).get().setRegisteredOnSettings()
 
     gradle.lifecycle.beforeProject { p ->
-      p.pluginManager.apply(DependencyAnalysisPlugin.ID)
+      // Apply by class directly and not by ID.
+      // This action can run while projects are still being loaded (e.g. when another settings plugin uses 
+      // `gradle.rootProject {}`), and looking up a plugin by ID at that point reads the project classloaders
+      // before Gradle has locked them. That breaks configuration cache restoration of build services.
+      // https://github.com/gradle/gradle/issues/32622
+      p.pluginManager.apply(DependencyAnalysisPlugin::class.java)
     }
 
     // The version catalog extension won't be available until AFTER this plugin has configured itself, so register a
