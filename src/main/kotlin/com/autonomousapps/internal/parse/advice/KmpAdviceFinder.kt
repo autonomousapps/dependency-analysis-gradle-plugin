@@ -19,7 +19,8 @@ internal class KmpAdviceFinder(
 
     return advice.find {
       // First match on GAV/identifier (check both original and normalized)
-      (it.matchesIdentifier(rawIdentifier) || it.matchesIdentifier(normalizedIdentifier))
+      (it.matchesIdentifier(rawIdentifier) || it.matchesIdentifier(normalizedIdentifier)
+        || it.matchesKotlinNotation(dependencyDeclaration, originalIdentifier))
         // Then match on configuration
         && it.matchesConfiguration(dependencyDeclaration, scope)
         // Then match on type (project, module, etc) with type-safe accessor support

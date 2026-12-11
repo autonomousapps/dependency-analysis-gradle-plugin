@@ -716,6 +716,87 @@ internal class KotlinBuildScriptDependenciesRewriterTest {
       ).inOrder()
     }
 
+    @Test fun `can remove and update dependencies declared with kotlin() notation`() {
+      // Given
+      val sourceFile = dir.resolve("build.gradle.kts")
+      sourceFile.writeText(
+        """
+        dependencies {
+          implementation(kotlin("stdlib"))
+          api(kotlin("reflect"))
+          testImplementation(kotlin("test-junit", "2.4.10"))
+          testImplementation(kotlin("test-common"))
+        }
+      """.trimIndent()
+      )
+      val advice = setOf(
+        Advice.ofRemove(Coordinates.of("org.jetbrains.kotlin:kotlin-stdlib:2.4.10"), "implementation"),
+        Advice.ofChange(Coordinates.of("org.jetbrains.kotlin:kotlin-reflect:2.4.10"), "api", "implementation"),
+        Advice.ofRemove(Coordinates.of("org.jetbrains.kotlin:kotlin-test-junit:2.4.10"), "testImplementation"),
+        Advice.ofRemove(Coordinates.of("org.jetbrains.kotlin:kotlin-test-common:2.4.10"), "testImplementation"),
+      )
+
+      // When
+      val parser = KotlinBuildScriptDependenciesRewriter.of(
+        projectType,
+        sourceSetNames,
+        sourceFile,
+        advice,
+        AdvicePrinter(
+          dslKind = DslKind.KOTLIN,
+          projectType = projectType,
+          useTypesafeProjectAccessors = false,
+        )
+      )
+
+      // Then
+      assertThat(parser.rewritten().trimmedLines()).containsExactlyElementsIn(
+        """
+        dependencies {
+          implementation(kotlin("reflect"))
+        }
+      """.trimIndent().trimmedLines()
+      ).inOrder()
+    }
+
+    @Test fun `kotlin() notation only matches kotlin modules`() {
+      // Given
+      val sourceFile = dir.resolve("build.gradle.kts")
+      sourceFile.writeText(
+        """
+        dependencies {
+          implementation(kotlin("stdlib"))
+          implementation("com.example:stdlib:1.0")
+        }
+      """.trimIndent()
+      )
+      val advice = setOf(
+        Advice.ofRemove(Coordinates.of("com.example:stdlib:1.0"), "implementation"),
+      )
+
+      // When
+      val parser = KotlinBuildScriptDependenciesRewriter.of(
+        projectType,
+        sourceSetNames,
+        sourceFile,
+        advice,
+        AdvicePrinter(
+          dslKind = DslKind.KOTLIN,
+          projectType = projectType,
+          useTypesafeProjectAccessors = false,
+        )
+      )
+
+      // Then
+      assertThat(parser.rewritten().trimmedLines()).containsExactlyElementsIn(
+        """
+        dependencies {
+          implementation(kotlin("stdlib"))
+        }
+      """.trimIndent().trimmedLines()
+      ).inOrder()
+    }
+
     @Nested
     inner class Ktfmt {
       @Test fun `can add a single dependency`() {
@@ -1039,6 +1120,65 @@ internal class KotlinBuildScriptDependenciesRewriterTest {
               implementation(kotlin("test-junit"))
               implementation("org.assertj:assertj-core:3.27.7")
               implementation("commons-io:commons-io:2.21.0")
+            }
+          }
+        }
+        """.trimIndent()
+      )
+    }
+
+    @Test fun `can remove and move dependencies declared with kotlin() notation`() {
+      // Given
+      val sourceFile = dir.resolve("build.gradle.kts")
+      sourceFile.writeText(
+        """
+        kotlin {
+          jvm()
+          sourceSets {
+            commonTest.dependencies {
+              implementation(kotlin("test"))
+              implementation(kotlin("test-common"))
+            }
+            jvmTest.dependencies {
+              api(kotlin("test-junit"))
+            }
+          }
+        }
+      """.trimIndent()
+      )
+      val advice = setOf(
+        Advice.ofRemove(Coordinates.of("org.jetbrains.kotlin:kotlin-test-common:2.4.10"), "commonTestImplementation"),
+        Advice.ofChange(
+          Coordinates.of("org.jetbrains.kotlin:kotlin-test-junit:2.4.10"),
+          "jvmTestApi",
+          "jvmTestImplementation"
+        ),
+      )
+
+      // When
+      val parser = KotlinBuildScriptDependenciesRewriter.of(
+        projectType,
+        setOf("commonMain", "commonTest", "jvmMain", "jvmTest"),
+        sourceFile,
+        advice,
+        AdvicePrinter(
+          dslKind = DslKind.KOTLIN,
+          projectType = projectType,
+          useTypesafeProjectAccessors = false,
+        )
+      )
+
+      // Then
+      assertThat(parser.rewritten()).isEqualTo(
+        """
+        kotlin {
+          jvm()
+          sourceSets {
+            commonTest.dependencies {
+              implementation(kotlin("test"))
+            }
+            jvmTest.dependencies {
+              implementation(kotlin("test-junit"))
             }
           }
         }

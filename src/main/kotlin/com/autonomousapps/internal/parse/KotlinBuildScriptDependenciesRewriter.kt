@@ -18,6 +18,7 @@ import com.autonomousapps.internal.cash.grammar.kotlindsl.utils.Context.leafRule
 import com.autonomousapps.internal.cash.grammar.kotlindsl.utils.DependencyExtractor
 import com.autonomousapps.internal.cash.grammar.kotlindsl.utils.Whitespace
 import com.autonomousapps.internal.parse.advice.AdviceFinder
+import com.autonomousapps.internal.parse.advice.isKotlinNotation
 import com.autonomousapps.internal.squareup.cash.grammar.KotlinParser.*
 import com.autonomousapps.internal.squareup.cash.grammar.KotlinParserBaseListener
 import com.autonomousapps.internal.utils.filterToOrderedSet
@@ -339,7 +340,14 @@ internal class KotlinBuildScriptDependenciesRewriter(
           rewriter.deleteWhitespaceToLeft(context.start)
           rewriter.deleteNewlineToRight(context.stop)
         } else if (a.isAnyChange()) {
-          rewriter.replace(context.start, context.stop, printer.toDeclaration(a, scope).trim())
+          if (declaration.isKotlinNotation() && context.start.text == declaration.configuration) {
+            // Keep `kotlin("foo")` as written (its version usually comes from the Kotlin plugin) and only change the
+            // configuration.
+            val newDeclaration = printer.toDeclaration(a, scope).trim()
+            rewriter.replace(context.start, context.start, newDeclaration.substringBefore('('))
+          } else {
+            rewriter.replace(context.start, context.stop, printer.toDeclaration(a, scope).trim())
+          }
         }
       }
     }

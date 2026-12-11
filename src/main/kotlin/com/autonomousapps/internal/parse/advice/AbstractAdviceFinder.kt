@@ -18,6 +18,14 @@ internal abstract class AbstractAdviceFinder(
   }
 
   /**
+   * Matches a declaration like `implementation(kotlin("test-common"))`, which the parser reports with the path
+   * `test-common`, against advice for `org.jetbrains.kotlin:kotlin-test-common`.
+   */
+  protected fun Advice.matchesKotlinNotation(dependencyDeclaration: DependencyDeclaration, identifier: String): Boolean {
+    return dependencyDeclaration.isKotlinNotation() && coordinates.identifier == "$KOTLIN_MODULE_PREFIX$identifier"
+  }
+
+  /**
    * Normalizes type-safe project accessors to standard project path format.
    * E.g., "projects.myModule" -> ":my-module"
    * But "projects.common.viewmodels" -> ":common:viewmodels" (dots become colons)
