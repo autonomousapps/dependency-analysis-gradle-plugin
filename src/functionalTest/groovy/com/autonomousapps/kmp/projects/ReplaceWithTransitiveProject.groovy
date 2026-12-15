@@ -5,6 +5,7 @@ package com.autonomousapps.kmp.projects
 import com.autonomousapps.kit.GradleProject
 import com.autonomousapps.kit.Source
 import com.autonomousapps.kit.gradle.kotlin.KotlinJvmTarget
+import com.autonomousapps.kit.gradle.kotlin.KotlinNativeTarget
 import com.autonomousapps.model.Advice
 import com.autonomousapps.model.ProjectAdvice
 
@@ -34,19 +35,20 @@ final class ReplaceWithTransitiveProject extends AbstractKmpProject {
           bs.plugins = kmpLibrary
           bs.kotlinKmp { k ->
             // https://github.com/veyndan/dependency-analysis-gradle-plugin-playground/blob/1784/build.gradle.kts
-            //jvm()               // This is what `KotlinJvmTarget.default()` does.
-            //iosArm64()          // TODO(tsr): no support yet
-            //iosSimulatorArm64() // TODO(tsr): no support yet
             k.jvmTarget = KotlinJvmTarget.default()
+            // TODO: can't uncomment this in this script because of the okhttp dep in commonTest (with no apple targets)
+//            k.nativeTargets = [
+//              KotlinNativeTarget.iosArm64(),
+//              KotlinNativeTarget.iosSimulatorArm64(),
+////              KotlinNativeTarget.iosX64(),
+//            ]
             k.sourceSets { sourceSets ->
               sourceSets.commonMain { commonMain ->
                 commonMain.dependencies(
                   // Should be `api('org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0')`
                   implementation('androidx.compose.runtime:runtime:1.11.4'),
-
                   // Unused, but provides commons-io
                   commonsCompress('implementation'),
-
                   // Unused, but provides commons-text
                   commonsConfiguration2('implementation'),
                 )
