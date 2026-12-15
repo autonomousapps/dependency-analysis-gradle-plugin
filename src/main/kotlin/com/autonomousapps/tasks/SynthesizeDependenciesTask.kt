@@ -80,6 +80,15 @@ public abstract class SynthesizeDependenciesTask @Inject constructor(
   @get:InputFile
   public abstract val androidAssets: RegularFileProperty
 
+  /*
+   * KMP-specific and therefore optional.
+   */
+
+  @get:Optional
+  @get:PathSensitive(PathSensitivity.NONE)
+  @get:InputFile
+  public abstract val explodedKlibs: RegularFileProperty
+
   @get:OutputDirectory
   public abstract val outputDir: DirectoryProperty
 
@@ -96,6 +105,7 @@ public abstract class SynthesizeDependenciesTask @Inject constructor(
       it.manifestComponents.set(manifestComponents)
       it.androidRes.set(androidRes)
       it.androidAssets.set(androidAssets)
+      it.explodedKlibs.set(explodedKlibs)
       it.outputDir.set(outputDir)
     }
   }
@@ -114,6 +124,9 @@ public abstract class SynthesizeDependenciesTask @Inject constructor(
     public val manifestComponents: RegularFileProperty
     public val androidRes: RegularFileProperty
     public val androidAssets: RegularFileProperty
+
+    // KMP-specific and therefore optional
+    public val explodedKlibs: RegularFileProperty
 
     public val outputDir: DirectoryProperty
   }
@@ -138,6 +151,8 @@ public abstract class SynthesizeDependenciesTask @Inject constructor(
       val manifestComponents = parameters.manifestComponents.fromNullableJsonSet<AndroidManifestDependency>()
       val androidRes = parameters.androidRes.fromNullableJsonSet<AndroidResDependency>()
       val androidAssets = parameters.androidAssets.fromNullableJsonSet<AndroidAssetDependency>()
+      // KMP-specific and therefore optional
+      val explodedKlibs = parameters.explodedKlibs.fromNullableJsonSet<ExplodedKlib>()
 
       // TODO(tsr): I wonder if we don't need this anymore. If not, we can remove this as a task input which would help
       //  cacheability (since `PhysicalArtifact` has a reference to an absolute `File`).
@@ -149,7 +164,7 @@ public abstract class SynthesizeDependenciesTask @Inject constructor(
         )
       }
 
-      // A dependency can appear in the graph even though it's just a .pom (.module) file. E.g., kotlinx-coroutines-core.
+      // A dependency can appear in the graph even though it's just a .pom (.module) file. E.g., kotlinx-coroutines-core
       // This is a fallback so all such dependencies have a file written to disk.
       dependencies.forEach { dependency ->
         // Do not add dependencies that are already known again
@@ -185,6 +200,7 @@ public abstract class SynthesizeDependenciesTask @Inject constructor(
       merge(androidRes)
       merge(androidAssets)
       merge(reflectiveAccesses)
+      merge(explodedKlibs)
 
       // Write every dependency to its own file in the output directory
       builders.values.asSequence()

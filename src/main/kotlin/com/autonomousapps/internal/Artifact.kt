@@ -3,11 +3,15 @@
 package com.autonomousapps.internal
 
 import com.autonomousapps.internal.providers.isAvailable
+import com.autonomousapps.internal.utils.toCoordinates
 import com.autonomousapps.internal.utils.zip3
+import com.autonomousapps.model.Coordinates
+import com.squareup.moshi.JsonClass
 import org.gradle.api.artifacts.component.ComponentArtifactIdentifier
 import org.gradle.api.artifacts.result.ResolvedArtifactResult
 import org.gradle.api.artifacts.result.ResolvedVariantResult
 import org.gradle.api.provider.Provider
+import org.gradle.internal.component.local.model.OpaqueComponentIdentifier
 import java.io.File
 
 /**
@@ -21,6 +25,19 @@ public data class Artifact(
   val variant: ResolvedVariantResult,
   val file: File,
 ) {
+
+  @JsonClass(generateAdapter = false)
+  public data class Simplified(
+    val coordinates: Coordinates,
+    val file: File,
+    val isOpaque: Boolean,
+  )
+
+  internal fun simplified(): Simplified = Simplified(
+    coordinates = toCoordinates(),
+    file = file,
+    isOpaque = id.componentIdentifier is OpaqueComponentIdentifier,
+  )
 
   internal companion object {
     fun ids(artifacts: Provider<Set<ResolvedArtifactResult>>): Provider<List<ComponentArtifactIdentifier>> {

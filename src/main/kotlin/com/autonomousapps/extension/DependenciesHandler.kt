@@ -110,12 +110,6 @@ public abstract class DependenciesHandler @Inject constructor(objects: ObjectFac
       it.includeDependency("org.junit.jupiter:junit-jupiter-api")
       it.includeDependency("junit:junit")
     }
-    // TODO: cleanup. This rule conflicts with the above rule
-    // kotlin-test-junit provides junit, and Kotlin projects expect to declare the former.
-//    bundle("__kotlin-test-junit") {
-//      it.primary("org.jetbrains.kotlin:kotlin-test-junit")
-//      it.includeDependency("junit:junit")
-//    }
   }
 
   internal val explicitSourceSets = objects.setProperty(String::class.java).also {
@@ -178,7 +172,7 @@ public abstract class DependenciesHandler @Inject constructor(objects: ObjectFac
   /** Automatically create bundles for every dependency group. */
   @Incubating
   public fun autoBundleMavenGroups() {
-    // TODO: vararg/list param specifying which groups to trust
+    // TODO(tsr): vararg/list param specifying which groups to trust
     autoBundleMavenGroups.set(true)
   }
 

@@ -3,13 +3,16 @@
 package com.autonomousapps.internal.analyzer
 
 import com.autonomousapps.internal.ArtifactAttributes
-import com.autonomousapps.internal.KotlinMetadataClasspath
 import com.autonomousapps.internal.OutputPaths
+import com.autonomousapps.internal.classloading.KotlinCompilerEmbeddableClasspath
+import com.autonomousapps.internal.classloading.KotlinMetadataClasspath
 import com.autonomousapps.internal.resolvedArtifactsFor
 import com.autonomousapps.internal.utils.capitalizeSafely
+import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.model.source.SourceKind
 import com.autonomousapps.tasks.*
 import org.gradle.api.Project
+import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -18,19 +21,18 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 internal class KmpProjectAnalyzer(
   project: Project,
   private val compilation: KotlinCompilation<*>,
-  private val sourceSet: KmpSourceSet,
   private val findKmpSourcesTask: TaskProvider<FindKmpSourcesTask>,
   private val hasAbi: Boolean,
 ) : AbstractDependencyAnalyzer(project, findKmpSourcesTask) {
 
   override val flavorName: String? = null
   override val buildType: String? = null
-  override val sourceKind: SourceKind = sourceSet.sourceKind
-  override val variantName: String = sourceSet.name
+  override val sourceKind: SourceKind = KmpSourceKind.of(compilation)
+  override val variantName: String = compilation.disambiguatedName
   override val taskNameSuffix: String = variantName.capitalizeSafely()
 
-  override val compileConfigurationName = sourceSet.compileClasspathConfigurationName
-  override val runtimeConfigurationName = sourceSet.runtimeClasspathConfigurationName
+  override val compileConfigurationName = compilation.compileDependencyConfigurationName
+  override val runtimeConfigurationName = compilation.runtimeDependencyConfigurationName ?: KmpSourceKind.NOT_AVAILABLE
   override val kaptConfigurationName = "kapt"
   override val annotationProcessorConfigurationName = "annotationProcessor"
 
@@ -41,9 +43,13 @@ internal class KmpProjectAnalyzer(
 
   override val outputPaths = OutputPaths(project, variantName)
 
+  private val classesDirs: Provider<FileCollection> = project.provider { compilation.output.classesDirs }
+
+  private val kotlinCompilerEmbeddable = KotlinCompilerEmbeddableClasspath.of(project)
+
   override fun registerByteCodeSourceExploderTask(): TaskProvider<ClassListExploderTask> {
     return project.tasks.register("explodeByteCodeSource$taskNameSuffix", ClassListExploderTask::class.java) { t ->
-      t.classes.setFrom(sourceSet.classesDirs)
+      t.classes.setFrom(classesDirs)
       t.kotlinCompilation.set(compilation.disambiguatedName)
       t.kmpSources.set(findKmpSourcesTask.flatMap { it.output })
       t.kmpSourceGraph.set(findKmpSourcesTask.flatMap { it.outputGraph })
@@ -67,13 +73,23 @@ internal class KmpProjectAnalyzer(
     if (!hasAbi) return null
 
     return project.tasks.register("abiAnalysis$taskNameSuffix", AbiAnalysisTask::class.java) { t ->
-      t.classes.setFrom(sourceSet.classesDirs)
+      t.classes.setFrom(classesDirs)
       t.kotlinCompilation.set(compilation.disambiguatedName)
       t.kmpSources.set(findKmpSourcesTask.flatMap { it.output })
       t.exclusions.set(abiExclusions)
       t.kotlinMetadataClasspath.setFrom(KotlinMetadataClasspath.of(project))
-      t.output.set(outputPaths.abiAnalysisPath)
+      t.output.set(outputPaths.abiJvmPath)
       t.abiDump.set(outputPaths.abiDumpPath)
+    }
+  }
+
+  override fun registerAbiAnalysisForKlibTask(): TaskProvider<AbiAnalysisForKlibTask>? {
+    if (!hasAbi) return null
+
+    return project.tasks.register("abiAnalysisForKlib$taskNameSuffix", AbiAnalysisForKlibTask::class.java) { t ->
+      t.classes.setFrom(classesDirs)
+      t.kotlinCompilerEmbeddableClasspath.setFrom(kotlinCompilerEmbeddable)
+      t.output.set(outputPaths.abiKlibPath)
     }
   }
 
@@ -83,6 +99,16 @@ internal class KmpProjectAnalyzer(
         project.configurations.named(compileConfigurationName).resolvedArtifactsFor(ArtifactAttributes.DYLIB)
       )
       t.output.set(outputPaths.nativeDependenciesPath)
+    }
+  }
+
+  override fun registerExplodedKlibsTask(): TaskProvider<ExplodeKlibTask> {
+    return project.tasks.register("explodeKlibs$taskNameSuffix", ExplodeKlibTask::class.java) { t ->
+      t.kotlinCompilerEmbeddableClasspath.setFrom(kotlinCompilerEmbeddable)
+      t.withClasspath(
+        project.configurations.named(compileConfigurationName).resolvedArtifactsFor(ArtifactAttributes.KLIB)
+      )
+      t.output.set(outputPaths.explodedKlibsPath)
     }
   }
 }

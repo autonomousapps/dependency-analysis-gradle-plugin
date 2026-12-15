@@ -133,7 +133,6 @@ public abstract class GlobalDslService @Inject constructor(
    *
    * @see <a href="https://github.com/autonomousapps/dependency-analysis-gradle-plugin/issues/1288">Consider adding check for minimal Guava version</a>
    */
-  @Suppress("UnstableApiUsage") // Guava Graphs
   internal fun verifyValidGuavaVersion() {
     // This string will look like "33.1.0-jre", for example. This will be part of the human-readable error message.
     val guava = Graphs::class.java.protectionDomain.codeSource.location.path.substringAfterLast('/')

@@ -8,6 +8,7 @@ import com.autonomousapps.model.internal.ProjectType
 import com.autonomousapps.model.internal.declaration.ConfigurationNames
 import com.autonomousapps.model.internal.declaration.Declaration
 import com.autonomousapps.model.internal.intermediates.Usage
+import com.autonomousapps.model.internal.kmp.SourceGraph
 
 internal class TransformFactory(
   private val coordinates: Coordinates,
@@ -16,6 +17,7 @@ internal class TransformFactory(
   private val buildPath: String,
   private val configurationNames: ConfigurationNames,
   private val explicitSourceSets: Set<String>,
+  private val kmpSourceGraph: SourceGraph?,
   private val isKaptApplied: Boolean,
 ) {
 
@@ -50,7 +52,9 @@ internal class TransformFactory(
   }
 
   private fun newKmpTransform(): KmpTransform {
+    val kmpSourceGraph = requireNotNull(kmpSourceGraph) { "'sourceGraph' was null" }
     return KmpTransform(
+      kmpSourceGraph = kmpSourceGraph,
       coordinates = coordinates,
       declarations = declarations,
       explicitSourceSets = explicitSourceSets,

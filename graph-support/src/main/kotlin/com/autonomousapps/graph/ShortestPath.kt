@@ -7,7 +7,6 @@ import com.google.common.graph.Graph
 import java.util.*
 
 /** With thanks to Algorithms, 4th Ed. */
-@Suppress("UnstableApiUsage") // Guava graphs
 public class ShortestPath<N>(
   graph: Graph<N>,
   private val source: N

@@ -310,13 +310,14 @@ public data class KmpSourceKind(
     const val COMMON_TEST_NAME = "commonTest"
     const val JVM_MAIN_NAME = "jvmMain"
     const val JVM_TEST_NAME = "jvmTest"
+    const val NOT_AVAILABLE = "n/a"
 
     val JVM_MAIN = of(JVM_MAIN_NAME)
     val JVM_TEST = of(JVM_TEST_NAME)
 
     fun of(compilation: KotlinCompilation<*>): KmpSourceKind {
-      val runtimeClasspathName = compilation.runtimeDependencyConfigurationName
-        ?: error("Kotlin compilation ${compilation.name} has null 'runtimeDependencyConfigurationName'")
+      // TODO(tsr): try letting this be null
+      val runtimeClasspathName = compilation.runtimeDependencyConfigurationName ?: NOT_AVAILABLE
 
       return KmpSourceKind(
         name = compilation.defaultSourceSet.name,

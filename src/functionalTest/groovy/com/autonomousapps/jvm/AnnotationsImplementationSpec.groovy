@@ -72,8 +72,8 @@ final class AnnotationsImplementationSpec extends AbstractJvmSpec {
         
         Source: main
         ------------
-        * Uses (as or in an annotation) 1 class: org.cthing.annotations.PackageNonnullByDefault (implies compileOnly).
         * Provides annotations (implies compileOnly).
+        * Uses (as or in an annotation) 1 class: org.cthing.annotations.PackageNonnullByDefault (implies compileOnly).
         
         Source: test
         ------------
@@ -147,8 +147,8 @@ final class AnnotationsImplementationSpec extends AbstractJvmSpec {
         
         Source: main
         ------------
-        * Uses 1 class: com.google.errorprone.annotations.CanIgnoreReturnValue (implies implementation).
         * Uses (as or in an annotation) 1 class: com.google.errorprone.annotations.CanIgnoreReturnValue (implies compileOnly).
+        * Uses 1 class: com.google.errorprone.annotations.CanIgnoreReturnValue (implies implementation).
         
         Source: test
         ------------

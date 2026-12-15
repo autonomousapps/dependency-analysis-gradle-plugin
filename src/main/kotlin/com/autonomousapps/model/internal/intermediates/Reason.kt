@@ -17,6 +17,11 @@ import dev.zacsweers.moshix.sealed.annotations.TypeLabel
 @JsonClass(generateAdapter = false, generator = "sealed:type")
 internal sealed class Reason(open val reason: String) {
 
+  companion object {
+    // nb: this is different from KmpSourceKind.NOT_AVAILABLE
+    protected const val NOT_AVAILABLE: String = "n/a"
+  }
+
   abstract val configurationName: String
 
   fun reason(prefix: String = "", isCompileOnly: Boolean): String = buildString {
@@ -86,7 +91,7 @@ internal sealed class Reason(open val reason: String) {
     ) : this(reasonString(memberAccesses, nonMatchingClasses))
 
     override fun toString(): String = reason
-    override val configurationName: String = "n/a"
+    override val configurationName: String = NOT_AVAILABLE
 
     private companion object {
       fun reasonString(memberAccesses: Set<MemberAccess>, nonMatchingClasses: Set<BinaryClass>): String {
@@ -399,21 +404,21 @@ internal sealed class Reason(open val reason: String) {
   @JsonClass(generateAdapter = false)
   object Undeclared : Reason("undeclared") {
     override fun toString(): String = "UNDECLARED"
-    override val configurationName: String = "n/a"
+    override val configurationName: String = NOT_AVAILABLE
   }
 
   @TypeLabel("unused")
   @JsonClass(generateAdapter = false)
   object Unused : Reason("unused") {
     override fun toString(): String = "UNUSED"
-    override val configurationName: String = "n/a"
+    override val configurationName: String = NOT_AVAILABLE
   }
 
   @TypeLabel("excluded")
   @JsonClass(generateAdapter = false)
   object Excluded : Reason("excluded") {
     override fun toString(): String = "EXCLUDED"
-    override val configurationName: String = "n/a"
+    override val configurationName: String = NOT_AVAILABLE
   }
 }
 

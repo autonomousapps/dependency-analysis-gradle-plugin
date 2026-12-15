@@ -16,7 +16,7 @@ final class GraphViewProjectEdgeCacheSpec extends AbstractJvmSpec {
     given:
     def project = new GraphViewProjectEdgeCacheProject()
     gradleProject = project.gradleProject
-    def task = ':consumer:graphViewMain'
+    def task = ':consumer:graphViewCompileMain'
 
     when: 'First build, without the direct -> transitive edge'
     def result = build(gradleVersion, gradleProject.rootDir, ':buildHealth')

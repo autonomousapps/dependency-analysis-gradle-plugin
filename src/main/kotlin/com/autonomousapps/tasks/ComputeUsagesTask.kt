@@ -55,6 +55,7 @@ public abstract class ComputeUsagesTask @Inject constructor(
   @get:InputFile
   public abstract val graph: RegularFileProperty
 
+  @get:Optional
   @get:PathSensitive(PathSensitivity.NONE)
   @get:InputFile
   public abstract val graphRuntime: RegularFileProperty
@@ -123,7 +124,7 @@ public abstract class ComputeUsagesTask @Inject constructor(
 
     private val buildPath = parameters.buildPath.get()
     private val graph = parameters.graph.fromJson<DependencyGraphView>()
-    private val graphRuntime = parameters.graphRuntime.fromJson<DependencyGraphView>()
+    private val graphRuntime = parameters.graphRuntime.orNull?.fromJson<DependencyGraphView>()
     private val declarations = parameters.declarations.fromJsonSet<Declaration>()
     private val project = parameters.syntheticProject.fromJson<ProjectVariant>(compressed = true)
     private val dependencies = project.dependencies(parameters.dependencies.get())
@@ -317,6 +318,17 @@ private class GraphVisitor(
         }
 
         is InlineMemberCapability -> usesInlineMember = usesInlineMember(dependencyCoordinates, capability, context)
+
+        is KlibCapability -> {
+          if (isApi(dependencyCoordinates, capability, context)) {
+            isApiCandidate = true
+            isUnusedCandidate = false
+          }
+          if (isImplementation(dependencyCoordinates, capability, context)) {
+            isImplCandidate = true
+            isUnusedCandidate = false
+          }
+        }
 
         is TypealiasCapability -> {
           if (isImplementation(dependencyCoordinates, capability, context)) {
@@ -611,6 +623,72 @@ private class GraphVisitor(
     }
   }
 
+  private fun isApi(
+    coordinates: Coordinates,
+    klibCapability: KlibCapability,
+    context: GraphViewVisitor.Context,
+  ): Boolean {
+    val exposedClasses = context.project.exposedClasses.asSequence().filter { exposedClass ->
+      exposedClass.name in klibCapability.symbols
+    }.toSortedSet()
+
+    return if (exposedClasses.isNotEmpty()) {
+      // TODO(tsr): LocalKlib doesn't have access to the kmp source set. `exposedClasses.getPrimarySourceKind()` is
+      //  resolving to `primarySourceKind` (i.e., the target), which makes sense but sadly is wrong. One possible
+      //  solution to this is to more fully parse a native source file (using kotlin-editor), collect the symbols, and
+      //  try to correlate those with the exposed symbols from the klib parsing.
+//      val psk = exposedClasses.getPrimarySourceKind()
+//      println("PSK(ABI) = ${psk.name} (vs ${primarySourceKind.name})")
+      reportsBuilder.reason(
+        exposedClasses.getPrimarySourceKind(),
+        coordinates,
+        Kind.DEPENDENCY,
+        Reason.Abi(exposedClasses.mapToOrderedSet { it.name })
+      )
+      true
+    } else {
+      false
+    }
+  }
+
+  private fun isImplementation(
+    coordinates: Coordinates,
+    klibCapability: KlibCapability,
+    context: GraphViewVisitor.Context,
+  ): Boolean {
+    val candidateImports = klibCapability.symbols.asSequence()
+      .flatMap { fqcn ->
+        buildList {
+          add(fqcn)
+          addAll(listOf("$fqcn.*"))
+          addAll(optionalStarImport(fqcn))
+        }
+      }
+      // https://github.com/autonomousapps/dependency-analysis-android-gradle-plugin/issues/687
+      .map { import -> import.replace('$', '.') }
+      .toSet()
+
+    val imports = context.project.imports.asSequence()
+      .filter { import -> import.name in candidateImports }
+      .toSortedSet()
+
+    return if (imports.isNotEmpty()) {
+      // TODO(tsr): LocalKlib doesn't have access to the kmp source set. `imports.getPrimarySourceKind()` is resolving
+      //  to commonMain. Not entirely sure why.
+//      val psk = imports.getPrimarySourceKind()
+//      println("PSK(IMP) = ${psk.name} (vs ${primarySourceKind.name})")
+      reportsBuilder.reason(
+        imports.getPrimarySourceKind(),
+        coordinates,
+        Kind.DEPENDENCY,
+        Reason.Imported(imports.mapToOrderedSet { it.name })
+      )
+      true
+    } else {
+      false
+    }
+  }
+
   private fun isImplementation(
     coordinates: Coordinates,
     typealiasCapability: TypealiasCapability,
@@ -742,28 +820,6 @@ private class GraphVisitor(
     capability: ConstantCapability,
     context: GraphViewVisitor.Context,
   ): Boolean {
-    fun optionalStarImport(fqcn: String): List<String> {
-      return if (fqcn.contains(".")) {
-        listOf("${fqcn.substringBeforeLast('.')}.*")
-      } else {
-        // "fqcn" is not in a package, and so contains no dots
-        // a star import makes no sense in this context
-        emptyList()
-      }
-    }
-
-    // "Companion" is highly suggestive of a Kotlin dependency, in which case constant imports look like
-    // ```
-    // import com.foo.Companion.CONSTANT
-    // ```
-    fun optionalCompanionImport(names: Set<String>, fqcn: String): List<String> {
-      return if ("Companion" in names) {
-        names.map { name -> "$fqcn.Companion.$name" }
-      } else {
-        emptyList()
-      }
-    }
-
     val ktFiles = capability.ktFiles
     val candidateImports = capability.constants.asSequence()
       .flatMap { (fqcn, fields) ->
@@ -776,11 +832,13 @@ private class GraphVisitor(
 
         val ktImports = names.mapNotNull { name -> ktPrefix?.let { "$it$name" } }
 
-        ktImports +
-          listOf("$fqcn.*") +
-          optionalStarImport(fqcn) +
-          names.map { name -> "$fqcn.$name" } +
-          optionalCompanionImport(names, fqcn)
+        buildList {
+          addAll(ktImports)
+          addAll(listOf("$fqcn.*"))
+          addAll(optionalStarImport(fqcn))
+          names.mapTo(this) { name -> "$fqcn.$name" }
+          addAll(optionalCompanionImport(names, fqcn))
+        }
       }
       // https://github.com/autonomousapps/dependency-analysis-android-gradle-plugin/issues/687
       .map { import -> import.replace('$', '.') }
@@ -800,6 +858,28 @@ private class GraphVisitor(
       true
     } else {
       false
+    }
+  }
+
+  private fun optionalStarImport(fqcn: String): List<String> {
+    return if (fqcn.contains(".")) {
+      listOf("${fqcn.substringBeforeLast('.')}.*")
+    } else {
+      // "fqcn" is not in a package, and so contains no dots
+      // a star import makes no sense in this context
+      emptyList()
+    }
+  }
+
+  // "Companion" is highly suggestive of a Kotlin dependency, in which case constant imports look like
+  // ```
+  // import com.foo.Companion.CONSTANT
+  // ```
+  private fun optionalCompanionImport(names: Set<String>, fqcn: String): List<String> {
+    return if ("Companion" in names) {
+      names.map { name -> "$fqcn.Companion.$name" }
+    } else {
+      emptyList()
     }
   }
 

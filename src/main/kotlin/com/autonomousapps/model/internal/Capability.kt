@@ -390,3 +390,35 @@ internal data class SecurityProviderCapability(
     )
   }
 }
+
+@TypeLabel("klib")
+@JsonClass(generateAdapter = false)
+internal data class KlibCapability(
+  val uniqueName: String,
+  val platformTargets: Set<String>,
+  val symbols: Set<String>,
+) : Capability() {
+
+  companion object {
+    fun newInstance(
+      uniqueName: String,
+      platformTargets: Set<String>,
+      symbols: Set<String>,
+    ): KlibCapability {
+      return KlibCapability(
+        uniqueName = uniqueName,
+        platformTargets = platformTargets.toSortedSet().efficient(),
+        symbols = symbols.toSortedSet().efficient()
+      )
+    }
+  }
+
+  override fun merge(other: Capability): Capability {
+    other as KlibCapability
+    return newInstance(
+      uniqueName = uniqueName,
+      platformTargets = platformTargets + other.platformTargets,
+      symbols = symbols + other.symbols,
+    )
+  }
+}

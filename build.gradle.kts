@@ -74,6 +74,8 @@ buildConfig {
   buildConfigField("String", "GRADLE_MAX_VERSION", libs.versions.gradle.version.max.map { "\"$it\"" })
   // The kotlin-metadata-jvm version supplied to classloader-isolated workers (see issue 1671). Not bundled in the jar.
   buildConfigField("String", "KOTLIN_METADATA_VERSION", libs.versions.kotlinMetadataRuntime.map { "\"$it\"" })
+  // nb: If this version is too old, then we won't be able to read any klibs
+  buildConfigField("String", "KOTLIN_COMPILER_VERSION", libs.versions.kotlinMetadataRuntime.map { "\"$it\"" })
 }
 
 // https://docs.gradle.org/current/userguide/gradle_daemon.html#sec:daemon_jvm_criteria
@@ -139,6 +141,9 @@ dependencies {
   implementation(libs.moshix.sealed.reflect)
   implementation(libs.okio)
 
+  compileOnly(libs.kotlin.compiler.embeddable) {
+    because("Will be provided at runtime only to the worker action classpath for use analyzing klibs")
+  }
   compileOnly(libs.kotlin.metadata.jvm) {
     // Trying to get support for analyzing K2.2 projects without bumping our stdlib
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")

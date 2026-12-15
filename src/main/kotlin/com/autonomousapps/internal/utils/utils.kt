@@ -6,6 +6,7 @@ package com.autonomousapps.internal.utils
 
 import okio.BufferedSource
 import okio.GzipSource
+import okio.Source
 import okio.buffer
 import okio.source
 import org.gradle.api.artifacts.result.DependencyResult
@@ -65,6 +66,10 @@ internal inline fun <reified T> RegularFile.fromJsonSet(
 internal inline fun <reified T> File.fromJsonSet(
   compressed: Boolean = false,
 ): Set<T> = bufferRead(compressed).use { getJsonSetAdapter<T>().fromJson(it)!! }
+
+internal inline fun <reified T> String.fromJsonSet(
+  compressed: Boolean = false,
+): Set<T> = bufferedRead(compressed).use { getJsonSetAdapter<T>().fromJson(it)!! }
 
 /** Buffers reads of the RegularFileProperty from disk to the set. */
 internal inline fun <reified T> RegularFileProperty.fromJsonList(
@@ -145,6 +150,16 @@ private fun File.bufferRead(
     GzipSource(source()).buffer()
   } else {
     source().buffer()
+  }
+}
+
+private fun String.bufferedRead(
+  compressed: Boolean = false,
+): BufferedSource {
+  return if (compressed) {
+    GzipSource(byteInputStream().source()).buffer()
+  } else {
+    byteInputStream().source().buffer()
   }
 }
 
