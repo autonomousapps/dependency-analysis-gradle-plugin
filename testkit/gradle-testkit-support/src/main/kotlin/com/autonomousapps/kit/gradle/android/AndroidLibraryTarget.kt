@@ -11,7 +11,7 @@ import com.autonomousapps.kit.render.Scribe
  * ```
  * kotlin {
  *   // This block
- *   androidLibrary {
+ *   android {
  *     namespace = "com.example.kmpfirstlib"
  *     compileSdk = 33
  *     minSdk = 24
@@ -36,6 +36,8 @@ import com.autonomousapps.kit.render.Scribe
  * }
  * ```
  *
+ * TODO(tsr): consider renaming this class `AndroidTarget` (breaking change).
+ *
  * @see <a href="https://developer.android.com/kotlin/multiplatform/plugin">Android KMP library configuration</a>
  */
 public class AndroidLibraryTarget(
@@ -48,7 +50,7 @@ public class AndroidLibraryTarget(
   private val compilerJvmTarget: CompilerJvmTarget?,
 ) : Element.Block {
 
-  override val name: String = "androidLibrary"
+  override val name: String = "android"
 
   override fun render(scribe: Scribe): String = scribe.block(this) { s ->
     s.line { it.append("namespace = ").appendQuoted(namespace) }

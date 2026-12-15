@@ -183,7 +183,7 @@ final class HierarchyGroupsProject extends AbstractKmpProject {
       
       kotlin {
         jvm()
-        androidLibrary {
+        android {
           namespace = "com.example"
           compileSdk = 37
         }
