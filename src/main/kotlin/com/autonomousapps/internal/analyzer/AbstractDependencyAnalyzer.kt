@@ -69,28 +69,31 @@ internal abstract class AbstractDependencyAnalyzer(
     checkSuperClasses: Provider<Boolean>,
     checkBinaryCompat: Provider<Boolean>,
     isKaptApplied: Provider<Boolean>,
-    graphViewTask: TaskProvider<GraphViewTask>,
+    graphViewCompileTask: TaskProvider<GraphViewTask>,
+    graphViewRuntimeTask: TaskProvider<GraphViewTask>?,
     findDeclarationsTask: TaskProvider<FindDeclarationsTask>,
     synthesizeProjectViewTask: TaskProvider<SynthesizeProjectViewTask>,
     explodeJarTask: TaskProvider<ExplodeJarTask>,
     synthesizeDependenciesTask: TaskProvider<SynthesizeDependenciesTask>,
     duplicateClassesCompile: TaskProvider<DiscoverClasspathDuplicationTask>,
-    duplicateClassesRuntime: TaskProvider<DiscoverClasspathDuplicationTask>
+    duplicateClassesRuntime: TaskProvider<DiscoverClasspathDuplicationTask>?,
   ): TaskProvider<ComputeUsagesTask> {
     return project.tasks.register("computeActualUsage$taskNameSuffix", ComputeUsagesTask::class.java) { t ->
       t.checkSuperClasses.set(checkSuperClasses)
       t.checkBinaryCompat.set(checkBinaryCompat)
 
       t.buildPath.set(project.buildPath(compileConfigurationName))
-      t.graph.set(graphViewTask.flatMap { it.output })
-      t.graphRuntime.set(graphViewTask.flatMap { it.outputRuntime })
+      t.graph.set(graphViewCompileTask.flatMap { it.output })
+//      t.graphRuntime.set(graphViewRuntimeTask.flatMap { it.output })
+      graphViewRuntimeTask?.let { r -> t.graphRuntime.set(r.flatMap { it.output }) }
       t.declarations.set(findDeclarationsTask.flatMap { it.output })
       t.dependencies.set(synthesizeDependenciesTask.flatMap { it.outputDir })
       t.syntheticProject.set(synthesizeProjectViewTask.flatMap { it.output })
       t.binaryClasses.set(explodeJarTask.flatMap { it.outputBinaryClasses })
       t.kapt.set(isKaptApplied)
       t.duplicateClassesReports.add(duplicateClassesCompile.flatMap { it.output })
-      t.duplicateClassesReports.add(duplicateClassesRuntime.flatMap { it.output })
+      duplicateClassesRuntime?.let { r -> t.duplicateClassesReports.add(r.flatMap { it.output }) }
+//      t.duplicateClassesReports.add(duplicateClassesRuntime.flatMap { it.output })
       t.output.set(outputPaths.dependencyTraceReportPath)
     }
   }
@@ -119,22 +122,32 @@ internal abstract class AbstractDependencyAnalyzer(
   final override fun registerDominatorTreeTasks(
     artifactsReportCompile: TaskProvider<ArtifactsReportTask>,
     artifactsReportRuntime: TaskProvider<ArtifactsReportTask>,
-    graphViewTask: TaskProvider<GraphViewTask>,
+    graphViewCompileTask: TaskProvider<GraphViewTask>,
+    graphViewRuntimeTask: TaskProvider<GraphViewTask>?,
   ) {
-    val computeDominatorCompile = registerComputeDominatorTreeForCompileTask(artifactsReportCompile, graphViewTask)
-    val computeDominatorRuntime = registerComputeDominatorTreeForRuntimeTask(artifactsReportRuntime, graphViewTask)
+    val computeDominatorCompile = registerComputeDominatorTreeForCompileTask(artifactsReportCompile, graphViewCompileTask)
+    val computeDominatorRuntime = if (graphViewRuntimeTask != null) {
+      registerComputeDominatorTreeForRuntimeTask(artifactsReportRuntime, graphViewRuntimeTask)
+    } else {
+      null
+    }
 
     // a lifecycle task that computes the dominator tree for both compile and runtime classpaths
     project.tasks.register("computeDominatorTree$taskNameSuffix") { t ->
-      t.dependsOn(computeDominatorCompile, computeDominatorRuntime)
+      t.dependsOn(computeDominatorCompile)
+      if (computeDominatorRuntime != null) {
+        t.dependsOn(computeDominatorRuntime)
+      }
     }
 
     project.tasks.register("printDominatorTreeCompile$taskNameSuffix", PrintDominatorTreeTask::class.java) { t ->
       t.consoleText.set(computeDominatorCompile.flatMap { it.outputTxt })
     }
 
-    project.tasks.register("printDominatorTreeRuntime$taskNameSuffix", PrintDominatorTreeTask::class.java) { t ->
-      t.consoleText.set(computeDominatorRuntime.flatMap { it.outputTxt })
+    if (computeDominatorRuntime != null) {
+      project.tasks.register("printDominatorTreeRuntime$taskNameSuffix", PrintDominatorTreeTask::class.java) { t ->
+        t.consoleText.set(computeDominatorRuntime.flatMap { it.outputTxt })
+      }
     }
   }
 
@@ -168,7 +181,7 @@ internal abstract class AbstractDependencyAnalyzer(
       t.buildPath.set(project.buildPath(runtimeConfigurationName))
       t.projectPath.set(project.path)
       t.physicalArtifacts.set(artifactsReportTask.flatMap { it.output })
-      t.graphView.set(graphViewTask.flatMap { it.outputRuntime })
+      t.graphView.set(graphViewTask.flatMap { it.output })
 
       t.outputTxt.set(outputPaths.runtimeDominatorConsolePath)
       t.outputDot.set(outputPaths.runtimeDominatorGraphPath)
@@ -190,7 +203,9 @@ internal abstract class AbstractDependencyAnalyzer(
 
   final override fun registerDiscoverClasspathDuplicationForRuntimeTask(
     synthesizeProjectViewTask: TaskProvider<SynthesizeProjectViewTask>,
-  ): TaskProvider<DiscoverClasspathDuplicationTask> {
+  ): TaskProvider<DiscoverClasspathDuplicationTask>? {
+    if (runtimeConfigurationName == "n/a") return null
+
     return registerDiscoverClasspathDuplicationTask(
       "discoverDuplicationForRuntime$taskNameSuffix",
       DuplicateClass.RUNTIME_CLASSPATH_NAME,
@@ -287,13 +302,16 @@ internal abstract class AbstractDependencyAnalyzer(
     }
   }
 
-  final override fun registerGraphViewTask(findDeclarationsTask: TaskProvider<FindDeclarationsTask>): TaskProvider<GraphViewTask> {
-    return project.tasks.register("graphView$taskNameSuffix", GraphViewTask::class.java) { t ->
-      t.configureTask(
-        compileClasspath = project.configurations.named(compileConfigurationName),
-        runtimeClasspath = project.configurations.named(runtimeConfigurationName),
-        jarAttr = attributeValueJar
-      )
+  final override fun registerGraphViewCompileTask(findDeclarationsTask: TaskProvider<FindDeclarationsTask>): TaskProvider<GraphViewTask> {
+    return project.tasks.register("graphViewCompile$taskNameSuffix", GraphViewTask::class.java) { t ->
+      // TODO: cleanup
+//      val runtime = if (runtimeConfigurationName != "n/a") {
+//        project.configurations.named(runtimeConfigurationName)
+//      } else {
+//        null
+//      }
+
+      t.configureTask(project.configurations.named(compileConfigurationName), attributeValueJar)
       t.buildPath.set(project.buildPath(compileConfigurationName))
       t.projectPath.set(project.path)
       t.sourceKind.set(sourceKind)
@@ -302,8 +320,26 @@ internal abstract class AbstractDependencyAnalyzer(
       t.output.set(outputPaths.compileGraphPath)
       t.outputDot.set(outputPaths.compileGraphDotPath)
       t.outputNodes.set(outputPaths.compileNodesPath)
-      t.outputRuntime.set(outputPaths.runtimeGraphPath)
-      t.outputRuntimeDot.set(outputPaths.runtimeGraphDotPath)
+//      t.outputRuntime.set(outputPaths.runtimeGraphPath)
+//      t.outputRuntimeDot.set(outputPaths.runtimeGraphDotPath)
+    }
+  }
+
+  final override fun registerGraphViewRuntimeTask(
+    findDeclarationsTask: TaskProvider<FindDeclarationsTask>,
+  ): TaskProvider<GraphViewTask>? {
+    if (runtimeConfigurationName == "n/a") return null
+
+    return project.tasks.register("graphViewRuntime$taskNameSuffix", GraphViewTask::class.java) { t ->
+      t.configureTask(project.configurations.named(runtimeConfigurationName), attributeValueJar)
+      t.buildPath.set(project.buildPath(compileConfigurationName))
+      t.projectPath.set(project.path)
+      t.sourceKind.set(sourceKind)
+      t.declarations.set(findDeclarationsTask.flatMap { it.output })
+
+      t.output.set(outputPaths.runtimeGraphPath)
+      t.outputDot.set(outputPaths.runtimeGraphDotPath)
+      t.outputNodes.set(outputPaths.runtimeNodesPath)
     }
   }
 

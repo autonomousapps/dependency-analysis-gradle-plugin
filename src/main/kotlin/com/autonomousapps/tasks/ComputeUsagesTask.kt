@@ -54,6 +54,7 @@ public abstract class ComputeUsagesTask @Inject constructor(
   @get:InputFile
   public abstract val graph: RegularFileProperty
 
+  @get:Optional
   @get:PathSensitive(PathSensitivity.NONE)
   @get:InputFile
   public abstract val graphRuntime: RegularFileProperty
@@ -122,7 +123,8 @@ public abstract class ComputeUsagesTask @Inject constructor(
 
     private val buildPath = parameters.buildPath.get()
     private val graph = parameters.graph.fromJson<DependencyGraphView>()
-    private val graphRuntime = parameters.graphRuntime.fromJson<DependencyGraphView>()
+//    private val graphRuntime = parameters.graphRuntime.fromJson<DependencyGraphView>()
+    private val graphRuntime = parameters.graphRuntime.orNull?.fromJson<DependencyGraphView>()
     private val declarations = parameters.declarations.fromJsonSet<Declaration>()
     private val project = parameters.syntheticProject.fromJson<ProjectVariant>(compressed = true)
     private val dependencies = project.dependencies(parameters.dependencies.get())

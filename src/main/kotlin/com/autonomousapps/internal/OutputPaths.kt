@@ -64,6 +64,7 @@ internal class OutputPaths(
   val compileNodesPath = file("${graphDir}/graph-compile-nodes.json")
   val runtimeGraphPath = file("${graphDir}/graph-runtime.json")
   val runtimeGraphDotPath = file("${graphDir}/graph-runtime.gv")
+  val runtimeNodesPath = file("${graphDir}/graph-runtime-nodes.json")
   val compileDominatorConsolePath = file("${graphDir}/graph-dominator.txt")
   val runtimeDominatorConsolePath = file("${graphDir}/graph-dominator-runtime.txt")
   val compileDominatorGraphPath = file("${graphDir}/graph-dominator.gv")

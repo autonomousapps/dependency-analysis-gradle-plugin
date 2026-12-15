@@ -33,8 +33,6 @@ import com.autonomousapps.model.source.SourceKind
 import com.autonomousapps.services.GlobalDslService
 import com.autonomousapps.tasks.*
 import org.gradle.api.*
-import org.gradle.api.artifacts.Configuration
-import org.gradle.api.artifacts.ConfigurationContainer
 import org.gradle.api.file.RegularFile
 import org.gradle.api.plugins.AppliedPlugin
 import org.gradle.api.provider.Provider
@@ -44,6 +42,7 @@ import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -769,30 +768,38 @@ internal class ProjectPlugin(private val project: Project) {
    * well.
    */
   private fun Project.configureKotlinMultiplatformProject() {
+    // TODO move
+    val supportedPlatformTypes = setOf(KotlinPlatformType.androidJvm, KotlinPlatformType.jvm, KotlinPlatformType.native)
+
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
     val findKmpSourcesTask = FindKmpSourcesTask.register(this, kotlin)
 
     kotlin
       .targets
       .configureEach { target ->
-        //println("CONFIGURING KOTLIN TARGET ${target.name} (${target.javaClass.simpleName})")
+        println("CONFIGURING KMP target='${target.name}', platformType='${target.platformType}' (${target.javaClass.simpleName})")
         target.compilations
           // TODO(tsr): requiring the `runtimeDependencyConfigurationName` to be non-null seems to be equivalent to only
           //  configuring the JVM and Android targets.
           //  Not sure yet how to handle non-JVM/Android targets.
-          //  nb: there are no "common" targets. Those source sets must be incorporated into the actual targets as file
-          //      collections.
-          .matching { compilation -> compilation.runtimeDependencyConfigurationName != null }
+          // nb: there are no "common" targets. Those source sets must be incorporated into the actual targets as file
+          // collections.
+//          .matching { compilation ->
+//            val hasRuntime = compilation.runtimeDependencyConfigurationName != null
+//            if (!hasRuntime) {
+//              println(" SKIPPING target='${compilation.target}', compilation='${compilation.name}' (${compilation.javaClass.simpleName})")
+//            }
+//            hasRuntime
+//          }
+          .matching { compilation -> compilation.platformType in supportedPlatformTypes }
           .configureEach { compilation ->
-            //println(" COMPILATION ${compilation.name} (${compilation.javaClass.simpleName})")
+            println(" CONFIGURING target='${compilation.target.name}', compilation='${compilation.name}' (${compilation.javaClass.simpleName})")
             try {
               val hasAbi = hasAbi(compilation)
-              val kmpSourceSet = KmpSourceSet(compilation)
 
               val dependencyAnalyzer = KmpProjectAnalyzer(
                 project = this,
                 compilation = compilation,
-                sourceSet = kmpSourceSet,
                 findKmpSourcesTask = findKmpSourcesTask,
                 hasAbi = hasAbi,
               )
@@ -881,11 +888,14 @@ internal class ProjectPlugin(private val project: Project) {
     val artifactsReportRuntime = dependencyAnalyzer.registerArtifactsReportForRuntimeTask()
 
     // Produce a DAG of the compile and runtime classpaths rooted on this project.
-    val graphViewTask = dependencyAnalyzer.registerGraphViewTask(findDeclarationsTask)
+    val graphViewCompileTask = dependencyAnalyzer.registerGraphViewCompileTask(findDeclarationsTask)
+    val graphViewRuntimeTask = dependencyAnalyzer.registerGraphViewRuntimeTask(findDeclarationsTask)
 
     reasonTask.configure { t ->
-      t.dependencyGraphViews.add(graphViewTask.flatMap { it.output /* compile graph */ })
-      t.dependencyGraphViews.add(graphViewTask.flatMap { it.outputRuntime })
+      t.dependencyGraphViews.add(graphViewCompileTask.flatMap { it.output /* compile graph */ })
+      if (graphViewRuntimeTask != null) {
+        t.dependencyGraphViews.add(graphViewRuntimeTask.flatMap { it.output })
+      }
     }
 
     /*
@@ -906,7 +916,8 @@ internal class ProjectPlugin(private val project: Project) {
     dependencyAnalyzer.registerDominatorTreeTasks(
       artifactsReportCompile = artifactsReport,
       artifactsReportRuntime = artifactsReportRuntime,
-      graphViewTask = graphViewTask,
+      graphViewCompileTask = graphViewCompileTask,
+      graphViewRuntimeTask = graphViewRuntimeTask,
     )
 
     dependencyAnalyzer.registerGenerateProjectGraphTasks(mergeProjectGraphsTask)
@@ -951,7 +962,7 @@ internal class ProjectPlugin(private val project: Project) {
 
     // Re-synthesize dependencies from analysis.
     val synthesizeDependenciesTask = dependencyAnalyzer.registerSynthesizeDependenciesTask(
-      graphViewTask,
+      graphViewCompileTask,
       artifactsReport,
       explodeJarTask,
       kotlinMagicTask,
@@ -1015,7 +1026,7 @@ internal class ProjectPlugin(private val project: Project) {
 
     // Synthesizes the above into a single view of this project's usages.
     val synthesizeProjectViewTask = dependencyAnalyzer.registerSynthesizeProjectViewTask(
-      graphViewTask,
+      graphViewCompileTask,
       declaredProcsTask,
       explodeBytecodeTask,
       explodeCodeSourceTask,
@@ -1027,14 +1038,13 @@ internal class ProjectPlugin(private val project: Project) {
     )
 
     // Discover duplicates on compile and runtime classpaths
-    val duplicateClassesCompile =
-      dependencyAnalyzer.registerDiscoverClasspathDuplicationForCompileTask(synthesizeProjectViewTask)
-    val duplicateClassesRuntime =
-      dependencyAnalyzer.registerDiscoverClasspathDuplicationForRuntimeTask(synthesizeProjectViewTask)
+    val duplicateClassesCompile = dependencyAnalyzer.registerDiscoverClasspathDuplicationForCompileTask(synthesizeProjectViewTask)
+    val duplicateClassesRuntime = dependencyAnalyzer.registerDiscoverClasspathDuplicationForRuntimeTask(synthesizeProjectViewTask)
 
     computeAdviceTask.configure { t ->
       t.duplicateClassesReports.add(duplicateClassesCompile.flatMap { it.output })
-      t.duplicateClassesReports.add(duplicateClassesRuntime.flatMap { it.output })
+      duplicateClassesRuntime?.let { r -> t.duplicateClassesReports.add(r.flatMap { it.output }) }
+//      t.duplicateClassesReports.add(duplicateClassesRuntime.flatMap { it.output })
     }
 
     /* **************************************
@@ -1046,7 +1056,8 @@ internal class ProjectPlugin(private val project: Project) {
       checkSuperClasses = dagpExtension.usageHandler.analysisHandler.checkSuperClasses,
       checkBinaryCompat = dagpExtension.usageHandler.analysisHandler.checkBinaryCompat.orElse(checkBinaryCompat()),
       isKaptApplied = isKaptApplied().orElse(isLegacyKaptApplied()),
-      graphViewTask = graphViewTask,
+      graphViewCompileTask = graphViewCompileTask,
+      graphViewRuntimeTask = graphViewRuntimeTask,
       findDeclarationsTask = findDeclarationsTask,
       synthesizeProjectViewTask = synthesizeProjectViewTask,
       explodeJarTask = explodeJarTask,
@@ -1075,8 +1086,10 @@ internal class ProjectPlugin(private val project: Project) {
 
     computeAdviceTask.configure { t ->
       t.buildPath.set(buildPath(dependencyAnalyzer.compileConfigurationName))
-      t.dependencyGraphViews.add(graphViewTask.flatMap { it.output })
-      t.dependencyGraphViews.add(graphViewTask.flatMap { it.outputRuntime })
+      t.dependencyGraphViews.add(graphViewCompileTask.flatMap { it.output })
+      if (graphViewRuntimeTask != null) {
+        t.dependencyGraphViews.add(graphViewRuntimeTask.flatMap { it.output })
+      }
       t.dependencyUsageReports.add(computeUsagesTask.flatMap { it.output })
 
       // Android stuff
@@ -1087,8 +1100,10 @@ internal class ProjectPlugin(private val project: Project) {
 
     filterAdviceTask.configure { t ->
       t.buildPath.set(buildPath(dependencyAnalyzer.compileConfigurationName))
-      t.dependencyGraphViews.add(graphViewTask.flatMap { it.output })
-      t.dependencyGraphViews.add(graphViewTask.flatMap { it.outputRuntime })
+      t.dependencyGraphViews.add(graphViewCompileTask.flatMap { it.output })
+      if (graphViewRuntimeTask != null) {
+        t.dependencyGraphViews.add(graphViewCompileTask.flatMap { it.output })
+      }
     }
   }
 

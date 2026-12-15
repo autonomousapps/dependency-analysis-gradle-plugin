@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.autonomousapps.internal.analyzer
 
-import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.model.source.SourceKind
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
@@ -11,7 +10,6 @@ import org.gradle.api.file.SourceDirectorySet
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.GroovySourceDirectorySet
 import org.gradle.api.tasks.SourceSet
-import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet as JbKotlinSourceSet
 
 internal interface JvmSourceSet {
@@ -64,19 +62,6 @@ internal class KotlinSourceSet(
     else "runtimeClasspath"
 
   override val classesDirs: Provider<FileCollection> = project.provider { sourceSet.output.classesDirs }
-}
-
-internal class KmpSourceSet(
-  private val compilation: KotlinCompilation<*>,
-) : JvmSourceSet {
-
-  override val name: String = compilation.disambiguatedName
-  override val jarTaskName: String = compilation.target.artifactsTaskName
-  override val sourceKind: SourceKind = KmpSourceKind.of(compilation)
-  override val sourceCode: SourceDirectorySet = compilation.defaultSourceSet.kotlin
-  override val compileClasspathConfigurationName: String = compilation.compileDependencyConfigurationName
-  override val runtimeClasspathConfigurationName: String = compilation.runtimeDependencyConfigurationName!!
-  override val classesDirs: Provider<FileCollection> = compilation.project.provider { compilation.output.classesDirs }
 }
 
 internal fun SourceSet.java(): FileTree {

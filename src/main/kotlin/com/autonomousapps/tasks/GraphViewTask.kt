@@ -13,6 +13,7 @@ import com.autonomousapps.model.Coordinates
 import com.autonomousapps.model.CoordinatesContainer
 import com.autonomousapps.model.internal.DependencyGraphView
 import com.autonomousapps.model.source.SourceKind
+import com.google.common.graph.Graph
 import org.gradle.api.DefaultTask
 import org.gradle.api.NamedDomainObjectProvider
 import org.gradle.api.artifacts.Configuration
@@ -33,30 +34,17 @@ public abstract class GraphViewTask : DefaultTask() {
   }
 
   @get:Internal
-  public abstract val compileClasspathName: Property<String>
+  public abstract val classpathName: Property<String>
 
   @get:Input
-  public abstract val compileClasspathResult: Property<ResolvedComponentResult>
+  public abstract val classpathResult: Property<ResolvedComponentResult>
 
   @get:Internal
-  public abstract val compileClasspathFileCoordinates: SetProperty<Coordinates>
-
-  @get:Internal
-  public abstract val runtimeClasspathName: Property<String>
-
-  @get:Input
-  public abstract val runtimeClasspathResult: Property<ResolvedComponentResult>
-
-  @get:Internal
-  public abstract val runtimeClasspathFileCoordinates: SetProperty<Coordinates>
+  public abstract val classpathFileCoordinates: SetProperty<Coordinates>
 
   @get:PathSensitive(PathSensitivity.NAME_ONLY)
   @get:InputFiles
-  public abstract val compileFiles: ConfigurableFileCollection
-
-  @get:PathSensitive(PathSensitivity.NAME_ONLY)
-  @get:InputFiles
-  public abstract val runtimeFiles: ConfigurableFileCollection
+  public abstract val files: ConfigurableFileCollection
 
   /**
    * Unused, except to influence the up-to-date-ness of this task. Declaring a transitive dependency doesn't change the
@@ -68,11 +56,7 @@ public abstract class GraphViewTask : DefaultTask() {
 
   /** Tracks resolved components so project dependency changes invalidate this task. */
   @get:Input
-  public abstract val compileClasspathComponentIds: SetProperty<String>
-
-  /** See [compileClasspathComponentIds]. */
-  @get:Input
-  public abstract val runtimeClasspathComponentIds: SetProperty<String>
+  public abstract val classpathComponentIds: SetProperty<String>
 
   /** Needed to make sure task gives the same result if the build configuration in a composite changed between runs. */
   @get:Input
@@ -97,75 +81,70 @@ public abstract class GraphViewTask : DefaultTask() {
   @get:OutputFile
   public abstract val outputDot: RegularFileProperty
 
-  /** Output in json format for runtime classpath graph. */
-  @get:OutputFile
-  public abstract val outputRuntime: RegularFileProperty
+//  internal fun configureTask(
+//    compileClasspath: NamedDomainObjectProvider<Configuration>,
+//    runtimeClasspath: NamedDomainObjectProvider<Configuration>?,
+//    jarAttr: String,
+//  ) {
+//    compileClasspathName.set(compileClasspath.name)
+//    compileClasspathResult.set(compileClasspath.flatMap { it.incoming.resolutionResult.rootComponent })
+//    compileClasspathFileCoordinates.set(
+//      compileClasspath.map { c ->
+//        c.allDependencies
+//          .filterIsInstance<FileCollectionDependency>()
+//          .mapNotNullToSet { it.toCoordinates() }
+//      }
+//    )
+//    compileClasspathComponentIds.set(compileClasspathResult.map { it.allComponentIds() })
+//    compileFiles.setFrom(compileClasspath.map { it.externalArtifactsFor(jarAttr).artifactFiles })
+//
+//    if (runtimeClasspath != null) {
+//      runtimeClasspathName.set(runtimeClasspath.name)
+//      runtimeClasspathResult.set(runtimeClasspath.flatMap { it.incoming.resolutionResult.rootComponent })
+//      runtimeClasspathFileCoordinates.set(
+//        runtimeClasspath.map { c ->
+//          c.allDependencies
+//            .filterIsInstance<FileCollectionDependency>()
+//            .mapNotNullToSet { it.toCoordinates() }
+//        }
+//      )
+//      runtimeClasspathComponentIds.set(runtimeClasspathResult.map { it.allComponentIds() })
+//      runtimeFiles.setFrom(runtimeClasspath.map { it.externalArtifactsFor(jarAttr).artifactFiles })
+//    }
+//  }
 
-  /** Output in graphviz format for runtime classpath graph. */
-  @get:OutputFile
-  public abstract val outputRuntimeDot: RegularFileProperty
-
-  internal fun configureTask(
-    compileClasspath: NamedDomainObjectProvider<Configuration>,
-    runtimeClasspath: NamedDomainObjectProvider<Configuration>,
-    jarAttr: String,
-  ) {
-    compileClasspathName.set(compileClasspath.name)
-    compileClasspathResult.set(compileClasspath.flatMap { it.incoming.resolutionResult.rootComponent })
-    compileClasspathFileCoordinates.set(
-      compileClasspath.map { c ->
+  internal fun configureTask(classpath: NamedDomainObjectProvider<Configuration>, jarAttr: String) {
+    classpathName.set(classpath.name)
+    classpathResult.set(classpath.flatMap { it.incoming.resolutionResult.rootComponent })
+    classpathFileCoordinates.set(
+      classpath.map { c ->
         c.allDependencies
           .filterIsInstance<FileCollectionDependency>()
           .mapNotNullToSet { it.toCoordinates() }
       }
     )
-
-    runtimeClasspathName.set(runtimeClasspath.name)
-    runtimeClasspathResult.set(runtimeClasspath.flatMap { it.incoming.resolutionResult.rootComponent })
-    runtimeClasspathFileCoordinates.set(
-      runtimeClasspath.map { c ->
-        c.allDependencies
-          .filterIsInstance<FileCollectionDependency>()
-          .mapNotNullToSet { it.toCoordinates() }
-      }
-    )
-
-    compileClasspathComponentIds.set(compileClasspathResult.map { it.allComponentIds() })
-    runtimeClasspathComponentIds.set(runtimeClasspathResult.map { it.allComponentIds() })
-
-    compileFiles.setFrom(compileClasspath.map { it.externalArtifactsFor(jarAttr).artifactFiles })
-    runtimeFiles.setFrom(runtimeClasspath.map { it.externalArtifactsFor(jarAttr).artifactFiles })
+    classpathComponentIds.set(classpathResult.map { it.allComponentIds() })
+    files.setFrom(classpath.map { it.externalArtifactsFor(jarAttr).artifactFiles })
   }
 
   @TaskAction public fun action() {
     val output = output.getAndDelete()
     val outputDot = outputDot.getAndDelete()
     val outputNodes = outputNodes.getAndDelete()
-    val outputRuntime = outputRuntime.getAndDelete()
-    val outputRuntimeDot = outputRuntimeDot.getAndDelete()
 
+    val graphWriter = GraphWriter(buildPath.get())
     val sourceKind = sourceKind.get()
 
-    val compileGraph = GraphViewBuilder(compileClasspathResult.get(), compileClasspathFileCoordinates.get()).graph
+    val compileGraph = GraphViewBuilder(classpathResult.get(), classpathFileCoordinates.get()).graph
     val compileGraphView = DependencyGraphView(
       sourceKind = sourceKind,
-      configurationName = compileClasspathName.get(),
+      configurationName = classpathName.get(),
       graph = compileGraph
     )
-
-    val runtimeGraph = GraphViewBuilder(runtimeClasspathResult.get(), runtimeClasspathFileCoordinates.get()).graph
-    val runtimeGraphView = DependencyGraphView(
-      sourceKind = sourceKind,
-      configurationName = runtimeClasspathName.get(),
-      graph = runtimeGraph
-    )
-    val graphWriter = GraphWriter(buildPath.get())
 
     output.bufferWriteJson(compileGraphView)
     outputDot.writeText(graphWriter.toDot(compileGraph))
     outputNodes.bufferWriteJson(CoordinatesContainer(compileGraphView.nodes.toSortedSet()))
-    outputRuntime.bufferWriteJson(runtimeGraphView)
-    outputRuntimeDot.writeText(graphWriter.toDot(runtimeGraph))
   }
 
   private fun ResolvedComponentResult.allComponentIds(): Set<String> {
