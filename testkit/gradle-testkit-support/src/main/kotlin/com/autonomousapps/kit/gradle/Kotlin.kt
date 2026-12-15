@@ -15,7 +15,7 @@ import com.autonomousapps.kit.render.Scribe
 //  Should probably deprecate because I want to change other parts of this too.
 public class Kotlin @JvmOverloads constructor(
   private val jvmToolchain: JvmToolchain? = JvmToolchain.DEFAULT,
-  private val androidLibraryTarget: AndroidLibraryTarget? = null,
+  private val androidTarget: AndroidLibraryTarget? = null,
   private val jvmTarget: KotlinJvmTarget? = null,
   private val hierarchyTemplate: HierarchyTemplate? = null,
   private val sourceSets: KotlinSourceSets? = null,
@@ -27,7 +27,7 @@ public class Kotlin @JvmOverloads constructor(
   override fun render(scribe: Scribe): String = scribe.block(this) { s ->
     jvmToolchain?.render(s)
     jvmTarget?.render(s)
-    androidLibraryTarget?.render(s)
+    androidTarget?.render(s)
     nativeTargets.forEach { it.render(s) }
     hierarchyTemplate?.render(s)
     sourceSets?.render(s)
@@ -42,21 +42,21 @@ public class Kotlin @JvmOverloads constructor(
     public var jvmTarget: KotlinJvmTarget? = null
     public var nativeTargets: List<KotlinNativeTarget> = emptyList()
 
-    private var androidLibraryTargetBuilder: AndroidLibraryTarget.Builder? = null
+    private var androidTargetBuilder: AndroidLibraryTarget.Builder? = null
     private var hierarchyTemplateBuilder: HierarchyTemplate.Builder? = null
     private var sourceSetsBuilder: KotlinSourceSets.Builder? = null
 
     public fun android(block: (AndroidLibraryTarget.Builder) -> Unit) {
-      val androidLibraryTargetBuilder = androidLibraryTargetBuilder ?: AndroidLibraryTarget.Builder()
-      block(androidLibraryTargetBuilder)
-      this.androidLibraryTargetBuilder = androidLibraryTargetBuilder
+      val androidTargetBuilder = androidTargetBuilder ?: AndroidLibraryTarget.Builder()
+      block(androidTargetBuilder)
+      this.androidTargetBuilder = androidTargetBuilder
     }
 
     @Deprecated("Use android", ReplaceWith("android"))
     public fun androidLibrary(block: (AndroidLibraryTarget.Builder) -> Unit) {
-      val androidLibraryTargetBuilder = androidLibraryTargetBuilder ?: AndroidLibraryTarget.Builder()
+      val androidLibraryTargetBuilder = androidTargetBuilder ?: AndroidLibraryTarget.Builder()
       block(androidLibraryTargetBuilder)
-      this.androidLibraryTargetBuilder = androidLibraryTargetBuilder
+      this.androidTargetBuilder = androidLibraryTargetBuilder
     }
 
     public fun applyDefaultHierarchyTemplate(block: (HierarchyTemplate.Builder) -> Unit) {
@@ -96,7 +96,7 @@ public class Kotlin @JvmOverloads constructor(
     public fun build(): Kotlin {
       return Kotlin(
         jvmToolchain = jvmToolchain,
-        androidLibraryTarget = androidLibraryTargetBuilder?.build(),
+        androidTarget = androidTargetBuilder?.build(),
         jvmTarget = jvmTarget,
         hierarchyTemplate = hierarchyTemplateBuilder?.build(),
         sourceSets = sourceSetsBuilder?.build(),
