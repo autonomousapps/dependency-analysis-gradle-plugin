@@ -16,7 +16,6 @@ import org.gradle.api.artifacts.result.ResolvedDependencyResult
  * Walks the resolved dependency graph to create a dependency graph rooted on the current project in a configuration
  * cache-compatible way.
  */
-@Suppress("UnstableApiUsage") // Guava Graph
 internal class GraphViewBuilder(
   root: ResolvedComponentResult,
   fileCoordinates: Set<Coordinates>,

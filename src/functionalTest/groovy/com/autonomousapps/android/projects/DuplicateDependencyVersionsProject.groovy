@@ -342,12 +342,10 @@ final class DuplicateDependencyVersionsProject extends AbstractAndroidProject {
       androidx-resourceinspection-resourceinspection-annotation-1-0-1 = { module = "androidx.resourceinspection:resourceinspection-annotation", version = "1.0.1" }
       androidx-savedstate-savedstate-1-2-1 = { module = "androidx.savedstate:savedstate", version = "1.2.1" }
       androidx-startup-startup-runtime-1-1-1 = { module = "androidx.startup:startup-runtime", version = "1.1.1" }
-      androidx-tracing-tracing-1-0-0 = { module = "androidx.tracing:tracing", version = "1.0.0" }
       androidx-vectordrawable-vectordrawable-animated-1-1-0 = { module = "androidx.vectordrawable:vectordrawable-animated", version = "1.1.0" }
       androidx-vectordrawable-vectordrawable-1-1-0 = { module = "androidx.vectordrawable:vectordrawable", version = "1.1.0" }
       androidx-versionedparcelable-versionedparcelable-1-1-1 = { module = "androidx.versionedparcelable:versionedparcelable", version = "1.1.1" }
       androidx-viewpager-viewpager-1-0-0 = { module = "androidx.viewpager:viewpager", version = "1.0.0" }
-      com-google-guava-listenablefuture-1-0 = { module = "com.google.guava:listenablefuture", version = "1.0" }
       junit-junit-4-12 = { module = "junit:junit", version = "4.12" }
       org-hamcrest-hamcrest-core-1-3 = { module = "org.hamcrest:hamcrest-core", version = "1.3" }
       org-jetbrains-kotlin-kotlin-stdlib-common-1-8-22 = { module = "org.jetbrains.kotlin:kotlin-stdlib-common", version = "1.8.22" }

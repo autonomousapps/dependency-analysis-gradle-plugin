@@ -9,6 +9,8 @@ import com.autonomousapps.internal.graph.plus
 import com.autonomousapps.internal.utils.GraphAdapter.GraphContainer
 import com.autonomousapps.internal.utils.bufferWriteJson
 import com.autonomousapps.internal.utils.getAndDelete
+import com.autonomousapps.model.Coordinates
+import com.google.common.graph.Graph
 import org.gradle.api.DefaultTask
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.file.DirectoryProperty
@@ -35,6 +37,7 @@ public abstract class GenerateProjectGraphTask : DefaultTask() {
   @get:Input
   public abstract val compileClasspath: Property<ResolvedComponentResult>
 
+  @get:Optional
   @get:Input
   public abstract val runtimeClasspath: Property<ResolvedComponentResult>
 
@@ -55,26 +58,34 @@ public abstract class GenerateProjectGraphTask : DefaultTask() {
       localOnly = true,
     ).graph
 
-    val runtimeGraph = GraphViewBuilder(
-      root = runtimeClasspath.get(),
-      fileCoordinates = emptySet(),
-      localOnly = true,
-    ).graph
+    val runtimeClasspath = runtimeClasspath.orNull
+    var runtimeGraph: Graph<Coordinates>? = null
+    if (runtimeClasspath != null) {
+      runtimeGraph = GraphViewBuilder(
+        root = runtimeClasspath,
+        fileCoordinates = emptySet(),
+        localOnly = true,
+      ).graph
+    }
 
     val graphWriter = GraphWriter(buildPath.get())
     val buildPath = buildPath.get()
 
     // Write graphs
     compileOutput.writeText(graphWriter.toDot(compileGraph))
-    runtimeOutput.writeText(graphWriter.toDot(runtimeGraph))
+    runtimeGraph?.let { runtimeOutput.writeText(graphWriter.toDot(it)) }
 
     // Write out combined compile + runtime graph
-    val combinedGraph = compileGraph.stripVariants(buildPath) + runtimeGraph.stripVariants(buildPath)
+    val combinedGraph = if (runtimeGraph != null) {
+      compileGraph.stripVariants(buildPath) + runtimeGraph.stripVariants(buildPath)
+    } else {
+      compileGraph.stripVariants(buildPath)
+    }
     combinedOutput.writeText(graphWriter.toDot(combinedGraph))
     combinedJsonOutput.bufferWriteJson(GraphContainer(combinedGraph))
 
     // Write topological sorts
     compileTopOutput.writeText(graphWriter.topological(compileGraph))
-    runtimeTopOutput.writeText(graphWriter.topological(runtimeGraph))
+    runtimeGraph?.let { runtimeTopOutput.writeText(graphWriter.topological(it)) }
   }
 }

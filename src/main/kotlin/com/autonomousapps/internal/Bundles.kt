@@ -40,18 +40,6 @@ internal class Bundles private constructor(
   // if a set of rules has a primary identifier, use this to map advice to it
   private val primaryPointers = mutableMapOf<Coordinates, Coordinates>()
 
-  // TODO cleanup
-//  // the set of artifact groups represented in the dependency declarations
-//  private val declarationGroups by unsafeLazy {
-//    declarations.asSequence()
-//      .map { it.identifier }
-//      // only the external modules (which have optional versions)
-//      .filter { !it.startsWith(':') && it.contains(':') }
-//      // get the group
-//      .map { it.substringBefore(':') }
-//      .toSortedSet()
-//  }
-
   operator fun set(parentNode: Coordinates, childNode: Coordinates) {
     // nb: parents point to themselves as well. This is what lets DoubleDeclarationsSpec pass.
     parentKeyedBundle.merge(parentNode, mutableSetOf(parentNode, childNode)) { acc, inc ->
@@ -69,8 +57,8 @@ internal class Bundles private constructor(
 
   fun hasParent(coordinates: Coordinates): Boolean = findParent(coordinates) != null
 
-  // TODO this could be more computationally efficient, I think
-  // TODO: absolutely add unit tests for this
+  // TODO(tsr): this could be more computationally efficient, I think
+  // TODO(tsr): absolutely add unit tests for this
   fun isAutoGroup(coordinates: Coordinates, originalAdvice: Set<Advice>): Boolean {
     if (!autoBundleMavenGroups) return false
     // We only support external modules with this feature. They're outside our control.
@@ -267,6 +255,9 @@ internal class Bundles private constructor(
       "android",
       "desktop",
       "jvm",
+      // klib stuff
+      "iosarm64",
+      "iossimulatorarm64"
     )
 
     fun of(
@@ -286,6 +277,32 @@ internal class Bundles private constructor(
         configurationNames,
         autoBundleMavenGroups,
       )
+
+      // Implicit KMP bundles that connect `org.jetbrains.compose.ui` to the same artifacts in `androidx.compose.ui`.
+      // TODO(tsr): for the -android variant, I think what I'm searching for is chaining primaries, so from
+      //  org.jetbrains.compose.ui:ui-tooling-preview -> androidx.compose.ui:ui-tooling-preview -> androidx.compose.ui:ui-tooling-preview-android
+      //  The first is the primary for the second, which is the primary for the third. What I have below is a gross
+      //  approximation of this.
+      dependencyGraph.values.forEach { view ->
+        val projectNode = view.graph.nodes().find { node -> node.identifier == projectPath }!!
+        view.graph.reachableNodes(projectNode)
+          .filter { node -> node.identifier.startsWith("org.jetbrains.compose.ui:") }
+          .forEach { jbComposeUiNode ->
+            listOfNotNull(
+              jbComposeUiNode.identifier.replace("org.jetbrains.compose.ui", "androidx.compose.ui"),
+              if (jbComposeUiNode.identifier.endsWith("-android")) null else jbComposeUiNode.identifier.replace(
+                "org.jetbrains.compose.ui",
+                "androidx.compose.ui"
+              ) + "-android"
+            ).forEach { androidxId ->
+              view.graph.nodes().find { it.identifier == androidxId }
+                ?.let { sub ->
+                  bundles.setPrimary(jbComposeUiNode, sub)
+                  bundles[jbComposeUiNode] = sub
+                }
+            }
+          }
+      }
 
       // Handle bundles with primary entry points
       bundleRules.primaries.forEach { (name, primaryId) ->

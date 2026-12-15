@@ -3,12 +3,13 @@
 package com.autonomousapps.internal.analyzer
 
 import com.autonomousapps.AbstractExtension
-import com.autonomousapps.internal.KotlinMetadataClasspath
 import com.autonomousapps.internal.artifactsFor
+import com.autonomousapps.internal.classloading.KotlinMetadataClasspath
 import com.autonomousapps.internal.resolvedArtifactsFor
 import com.autonomousapps.internal.resolvedOpaqueComponentArtifacts
 import com.autonomousapps.internal.utils.project.buildPath
 import com.autonomousapps.model.DuplicateClass
+import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.services.InMemoryCache
 import com.autonomousapps.tasks.*
 import org.gradle.api.NamedDomainObjectProvider
@@ -36,7 +37,9 @@ internal abstract class AbstractDependencyAnalyzer(
     )
   }
 
-  final override fun registerArtifactsReportForRuntimeTask(): TaskProvider<ArtifactsReportTask> {
+  final override fun registerArtifactsReportForRuntimeTask(): TaskProvider<ArtifactsReportTask>? {
+    if (runtimeConfigurationName == KmpSourceKind.NOT_AVAILABLE) return null
+
     return registerArtifactsReportTaskFor(
       "artifactsReportRuntime$taskNameSuffix",
       runtimeConfigurationName,
@@ -69,28 +72,29 @@ internal abstract class AbstractDependencyAnalyzer(
     checkSuperClasses: Provider<Boolean>,
     checkBinaryCompat: Provider<Boolean>,
     isKaptApplied: Provider<Boolean>,
-    graphViewTask: TaskProvider<GraphViewTask>,
+    graphViewCompileTask: TaskProvider<GraphViewTask>,
+    graphViewRuntimeTask: TaskProvider<GraphViewTask>?,
     findDeclarationsTask: TaskProvider<FindDeclarationsTask>,
     synthesizeProjectViewTask: TaskProvider<SynthesizeProjectViewTask>,
     explodeJarTask: TaskProvider<ExplodeJarTask>,
     synthesizeDependenciesTask: TaskProvider<SynthesizeDependenciesTask>,
     duplicateClassesCompile: TaskProvider<DiscoverClasspathDuplicationTask>,
-    duplicateClassesRuntime: TaskProvider<DiscoverClasspathDuplicationTask>
+    duplicateClassesRuntime: TaskProvider<DiscoverClasspathDuplicationTask>?,
   ): TaskProvider<ComputeUsagesTask> {
     return project.tasks.register("computeActualUsage$taskNameSuffix", ComputeUsagesTask::class.java) { t ->
       t.checkSuperClasses.set(checkSuperClasses)
       t.checkBinaryCompat.set(checkBinaryCompat)
 
       t.buildPath.set(project.buildPath(compileConfigurationName))
-      t.graph.set(graphViewTask.flatMap { it.output })
-      t.graphRuntime.set(graphViewTask.flatMap { it.outputRuntime })
+      t.graph.set(graphViewCompileTask.flatMap { it.output })
+      graphViewRuntimeTask?.let { r -> t.graphRuntime.set(r.flatMap { it.output }) }
       t.declarations.set(findDeclarationsTask.flatMap { it.output })
       t.dependencies.set(synthesizeDependenciesTask.flatMap { it.outputDir })
       t.syntheticProject.set(synthesizeProjectViewTask.flatMap { it.output })
       t.binaryClasses.set(explodeJarTask.flatMap { it.outputBinaryClasses })
       t.kapt.set(isKaptApplied)
       t.duplicateClassesReports.add(duplicateClassesCompile.flatMap { it.output })
-      t.duplicateClassesReports.add(duplicateClassesRuntime.flatMap { it.output })
+      duplicateClassesRuntime?.let { r -> t.duplicateClassesReports.add(r.flatMap { it.output }) }
       t.output.set(outputPaths.dependencyTraceReportPath)
     }
   }
@@ -118,23 +122,32 @@ internal abstract class AbstractDependencyAnalyzer(
 
   final override fun registerDominatorTreeTasks(
     artifactsReportCompile: TaskProvider<ArtifactsReportTask>,
-    artifactsReportRuntime: TaskProvider<ArtifactsReportTask>,
-    graphViewTask: TaskProvider<GraphViewTask>,
+    artifactsReportRuntime: TaskProvider<ArtifactsReportTask>?,
+    graphViewCompileTask: TaskProvider<GraphViewTask>,
+    graphViewRuntimeTask: TaskProvider<GraphViewTask>?,
   ) {
-    val computeDominatorCompile = registerComputeDominatorTreeForCompileTask(artifactsReportCompile, graphViewTask)
-    val computeDominatorRuntime = registerComputeDominatorTreeForRuntimeTask(artifactsReportRuntime, graphViewTask)
+    val computeDominatorCompile =
+      registerComputeDominatorTreeForCompileTask(artifactsReportCompile, graphViewCompileTask)
+    val computeDominatorRuntime = if (graphViewRuntimeTask != null && artifactsReportRuntime != null) {
+      registerComputeDominatorTreeForRuntimeTask(artifactsReportRuntime, graphViewRuntimeTask)
+    } else {
+      null
+    }
 
     // a lifecycle task that computes the dominator tree for both compile and runtime classpaths
     project.tasks.register("computeDominatorTree$taskNameSuffix") { t ->
-      t.dependsOn(computeDominatorCompile, computeDominatorRuntime)
+      t.dependsOn(computeDominatorCompile)
+      computeDominatorRuntime?.let { t.dependsOn(it) }
     }
 
     project.tasks.register("printDominatorTreeCompile$taskNameSuffix", PrintDominatorTreeTask::class.java) { t ->
       t.consoleText.set(computeDominatorCompile.flatMap { it.outputTxt })
     }
 
-    project.tasks.register("printDominatorTreeRuntime$taskNameSuffix", PrintDominatorTreeTask::class.java) { t ->
-      t.consoleText.set(computeDominatorRuntime.flatMap { it.outputTxt })
+    if (computeDominatorRuntime != null) {
+      project.tasks.register("printDominatorTreeRuntime$taskNameSuffix", PrintDominatorTreeTask::class.java) { t ->
+        t.consoleText.set(computeDominatorRuntime.flatMap { it.outputTxt })
+      }
     }
   }
 
@@ -159,7 +172,7 @@ internal abstract class AbstractDependencyAnalyzer(
 
   private fun registerComputeDominatorTreeForRuntimeTask(
     artifactsReportTask: TaskProvider<ArtifactsReportTask>,
-    graphViewTask: TaskProvider<GraphViewTask>
+    graphViewTask: TaskProvider<GraphViewTask>,
   ): TaskProvider<ComputeDominatorTreeTask> {
     return project.tasks.register(
       "computeDominatorTreeRuntime$taskNameSuffix",
@@ -168,7 +181,7 @@ internal abstract class AbstractDependencyAnalyzer(
       t.buildPath.set(project.buildPath(runtimeConfigurationName))
       t.projectPath.set(project.path)
       t.physicalArtifacts.set(artifactsReportTask.flatMap { it.output })
-      t.graphView.set(graphViewTask.flatMap { it.outputRuntime })
+      t.graphView.set(graphViewTask.flatMap { it.output })
 
       t.outputTxt.set(outputPaths.runtimeDominatorConsolePath)
       t.outputDot.set(outputPaths.runtimeDominatorGraphPath)
@@ -190,7 +203,9 @@ internal abstract class AbstractDependencyAnalyzer(
 
   final override fun registerDiscoverClasspathDuplicationForRuntimeTask(
     synthesizeProjectViewTask: TaskProvider<SynthesizeProjectViewTask>,
-  ): TaskProvider<DiscoverClasspathDuplicationTask> {
+  ): TaskProvider<DiscoverClasspathDuplicationTask>? {
+    if (runtimeConfigurationName == KmpSourceKind.NOT_AVAILABLE) return null
+
     return registerDiscoverClasspathDuplicationTask(
       "discoverDuplicationForRuntime$taskNameSuffix",
       DuplicateClass.RUNTIME_CLASSPATH_NAME,
@@ -233,6 +248,9 @@ internal abstract class AbstractDependencyAnalyzer(
     }
   }
 
+  // only for KMP projects
+  override fun registerExplodedKlibsTask(): TaskProvider<ExplodeKlibTask>? = null
+
   final override fun registerFindKotlinMagicTask(artifactsReport: TaskProvider<ArtifactsReportTask>): TaskProvider<FindKotlinMagicTask> {
     return project.tasks.register("findKotlinMagic$taskNameSuffix", FindKotlinMagicTask::class.java) { t ->
       InMemoryCache.register(t, t.inMemoryCacheProvider, project)
@@ -266,9 +284,14 @@ internal abstract class AbstractDependencyAnalyzer(
         t.compileClasspath.set(
           project.configurations.named(compileConfigurationName).flatMap { it.incoming.resolutionResult.rootComponent }
         )
-        t.runtimeClasspath.set(
-          project.configurations.named(runtimeConfigurationName).flatMap { it.incoming.resolutionResult.rootComponent }
-        )
+        // TODO this can be "n/a". Split 'GenerateProjectGraphTask' into compile and runtime tasks
+        if (runtimeConfigurationName != KmpSourceKind.NOT_AVAILABLE) {
+          t.runtimeClasspath.set(
+            project.configurations
+              .named(runtimeConfigurationName)
+              .flatMap { it.incoming.resolutionResult.rootComponent }
+          )
+        }
         t.output.set(outputPaths.projectGraphDir)
       }
 
@@ -287,13 +310,9 @@ internal abstract class AbstractDependencyAnalyzer(
     }
   }
 
-  final override fun registerGraphViewTask(findDeclarationsTask: TaskProvider<FindDeclarationsTask>): TaskProvider<GraphViewTask> {
-    return project.tasks.register("graphView$taskNameSuffix", GraphViewTask::class.java) { t ->
-      t.configureTask(
-        compileClasspath = project.configurations.named(compileConfigurationName),
-        runtimeClasspath = project.configurations.named(runtimeConfigurationName),
-        jarAttr = attributeValueJar
-      )
+  final override fun registerGraphViewCompileTask(findDeclarationsTask: TaskProvider<FindDeclarationsTask>): TaskProvider<GraphViewTask> {
+    return project.tasks.register("graphViewCompile$taskNameSuffix", GraphViewTask::class.java) { t ->
+      t.configureTask(project.configurations.named(compileConfigurationName), attributeValueJar)
       t.buildPath.set(project.buildPath(compileConfigurationName))
       t.projectPath.set(project.path)
       t.sourceKind.set(sourceKind)
@@ -302,29 +321,60 @@ internal abstract class AbstractDependencyAnalyzer(
       t.output.set(outputPaths.compileGraphPath)
       t.outputDot.set(outputPaths.compileGraphDotPath)
       t.outputNodes.set(outputPaths.compileNodesPath)
-      t.outputRuntime.set(outputPaths.runtimeGraphPath)
-      t.outputRuntimeDot.set(outputPaths.runtimeGraphDotPath)
     }
   }
 
-  final override fun registerResolveExternalDependenciesTask(): TaskProvider<ResolveExternalDependenciesTask> {
+  final override fun registerGraphViewRuntimeTask(
+    findDeclarationsTask: TaskProvider<FindDeclarationsTask>,
+  ): TaskProvider<GraphViewTask>? {
+    if (runtimeConfigurationName == KmpSourceKind.NOT_AVAILABLE) return null
+
+    return project.tasks.register("graphViewRuntime$taskNameSuffix", GraphViewTask::class.java) { t ->
+      t.configureTask(project.configurations.named(runtimeConfigurationName), attributeValueJar)
+      t.buildPath.set(project.buildPath(runtimeConfigurationName))
+      t.projectPath.set(project.path)
+      t.sourceKind.set(sourceKind)
+      t.declarations.set(findDeclarationsTask.flatMap { it.output })
+
+      t.output.set(outputPaths.runtimeGraphPath)
+      t.outputDot.set(outputPaths.runtimeGraphDotPath)
+      t.outputNodes.set(outputPaths.runtimeNodesPath)
+    }
+  }
+
+  final override fun registerResolveExternalDependenciesCompileTask(): TaskProvider<ResolveExternalDependenciesTask> {
     return project.tasks.register(
-      "resolveExternalDependencies$taskNameSuffix",
+      "resolveExternalDependenciesCompile$taskNameSuffix",
       ResolveExternalDependenciesTask::class.java,
     ) { t ->
       t.configureTask(
-        compileClasspath = project.configurations.named(compileConfigurationName),
-        runtimeClasspath = project.configurations.named(runtimeConfigurationName),
+        classpath = project.configurations.named(compileConfigurationName),
         jarAttr = attributeValueJar,
       )
-      t.output.set(outputPaths.externalDependenciesPath)
+      t.output.set(outputPaths.externalDependenciesCompilePath)
+    }
+  }
+
+  final override fun registerResolveExternalDependenciesRuntimeTask(): TaskProvider<ResolveExternalDependenciesTask>? {
+    if (runtimeConfigurationName == KmpSourceKind.NOT_AVAILABLE) return null
+
+    return project.tasks.register(
+      "resolveExternalDependenciesRuntime$taskNameSuffix",
+      ResolveExternalDependenciesTask::class.java,
+    ) { t ->
+      t.configureTask(
+        classpath = project.configurations.named(runtimeConfigurationName),
+        jarAttr = attributeValueJar,
+      )
+      t.output.set(outputPaths.externalDependenciesRuntimePath)
     }
   }
 
   final override fun registerSynthesizeDependenciesTask(
-    graphViewTask: TaskProvider<GraphViewTask>,
+    graphViewCompileTask: TaskProvider<GraphViewTask>,
     artifactsReport: TaskProvider<ArtifactsReportTask>,
     explodeJarTask: TaskProvider<ExplodeJarTask>,
+    explodeKlibTask: TaskProvider<ExplodeKlibTask>?,
     kotlinMagicTask: TaskProvider<FindKotlinMagicTask>,
     findServiceLoadersTask: TaskProvider<FindServiceLoadersTask>,
     declaredProcsTask: TaskProvider<FindDeclaredProcsTask>,
@@ -339,7 +389,7 @@ internal abstract class AbstractDependencyAnalyzer(
     ) { t ->
 
       t.projectPath.set(project.path)
-      t.compileDependencies.set(graphViewTask.flatMap { it.outputNodes })
+      t.compileDependencies.set(graphViewCompileTask.flatMap { it.outputNodes })
       t.physicalArtifacts.set(artifactsReport.flatMap { it.output })
       t.explodedJars.set(explodeJarTask.flatMap { it.output })
       t.inlineMembers.set(kotlinMagicTask.flatMap { it.outputInlineMembers })
@@ -351,6 +401,8 @@ internal abstract class AbstractDependencyAnalyzer(
       androidManifestTask?.let { t2 -> t.manifestComponents.set(t2.flatMap { it.output }) }
       findAndroidResTask?.let { t2 -> t.androidRes.set(t2.flatMap { it.output }) }
       findAndroidAssetsTask?.let { t2 -> t.androidAssets.set(t2.flatMap { it.output }) }
+      // Optional KMP-only input
+      explodeKlibTask?.let { t2 -> t.explodedKlibs.set(t2.flatMap { it.output }) }
 
       t.outputDir.set(outputPaths.dependenciesDir)
     }
@@ -364,6 +416,7 @@ internal abstract class AbstractDependencyAnalyzer(
     usagesExclusionsProvider: Provider<String>,
     artifactsReport: TaskProvider<ArtifactsReportTask>,
     abiAnalysisTask: TaskProvider<AbiAnalysisTask>?,
+    abiAnalysisForKlibTask: TaskProvider<AbiAnalysisForKlibTask>?,
     explodeXmlSourceTask: TaskProvider<XmlSourceExploderTask>?,
     explodeAssetSourceTask: TaskProvider<AssetSourceExploderTask>?
   ): TaskProvider<SynthesizeProjectViewTask> {
@@ -381,6 +434,8 @@ internal abstract class AbstractDependencyAnalyzer(
       t.excludedIdentifiers.set(artifactsReport.flatMap { it.excludedIdentifiersOutput })
       // Optional: only exists for libraries.
       abiAnalysisTask?.let { t2 -> t.explodingAbi.set(t2.flatMap { it.output }) }
+      // Optional: only exists for KMP libraries.
+      abiAnalysisForKlibTask?.let { t2 -> t.explodingAbiKlib.set(t2.flatMap { it.output }) }
       // Optional: only exists for Android libraries.
       explodeXmlSourceTask?.let { t2 ->
         t.androidResSource.set(t2.flatMap { it.output })

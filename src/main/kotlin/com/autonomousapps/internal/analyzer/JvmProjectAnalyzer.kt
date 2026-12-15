@@ -5,8 +5,8 @@
 package com.autonomousapps.internal.analyzer
 
 import com.autonomousapps.internal.ArtifactAttributes
-import com.autonomousapps.internal.KotlinMetadataClasspath
 import com.autonomousapps.internal.OutputPaths
+import com.autonomousapps.internal.classloading.KotlinMetadataClasspath
 import com.autonomousapps.internal.resolvedArtifactsFor
 import com.autonomousapps.internal.utils.capitalizeSafely
 import com.autonomousapps.model.source.SourceKind
@@ -67,7 +67,7 @@ internal abstract class JvmAnalyzer(
       it.classes.setFrom(sourceSet.classesDirs)
       it.exclusions.set(abiExclusions)
       it.kotlinMetadataClasspath.setFrom(KotlinMetadataClasspath.of(project))
-      it.output.set(outputPaths.abiAnalysisPath)
+      it.output.set(outputPaths.abiJvmPath)
       it.abiDump.set(outputPaths.abiDumpPath)
     }
   }

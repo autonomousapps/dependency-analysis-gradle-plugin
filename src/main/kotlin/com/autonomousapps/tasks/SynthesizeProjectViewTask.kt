@@ -13,6 +13,7 @@ import com.autonomousapps.model.internal.intermediates.consumer.ExplodingAbi
 import com.autonomousapps.model.internal.intermediates.consumer.ExplodingBytecode
 import com.autonomousapps.model.internal.intermediates.consumer.ExplodingSourceCode
 import com.autonomousapps.model.internal.intermediates.consumer.LdcConstant
+import com.autonomousapps.model.internal.intermediates.consumer.LocalKlib
 import com.autonomousapps.model.internal.intermediates.consumer.MemberAccess
 import com.autonomousapps.model.internal.kmp.SourceGraph
 import com.autonomousapps.model.source.SourceKind
@@ -90,6 +91,11 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
   @get:InputFile
   public abstract val explodingAbi: RegularFileProperty
 
+  @get:Optional
+  @get:PathSensitive(PathSensitivity.NONE)
+  @get:InputFile
+  public abstract val explodingAbiKlib: RegularFileProperty
+
   /** [`Set<AndroidResSource>`][AndroidResSource] */
   @get:Optional
   @get:PathSensitive(PathSensitivity.NONE)
@@ -136,6 +142,7 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
       it.explodedBytecode.set(explodedBytecode)
       it.explodedSourceCode.set(explodedSourceCode)
       it.explodingAbi.set(explodingAbi)
+      it.explodingAbiKlib.set(explodingAbiKlib)
       it.excludedIdentifiers.set(excludedIdentifiers)
       it.usagesExclusions.set(usagesExclusions)
       it.androidResSource.set(androidResSource)
@@ -165,6 +172,7 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
 
     // Optional
     public val explodingAbi: RegularFileProperty
+    public val explodingAbiKlib: RegularFileProperty
     public val androidResSource: RegularFileProperty
     public val androidResSourceRuntime: RegularFileProperty
     public val androidAssetsSource: RegularFileProperty
@@ -184,6 +192,7 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
       val graph = parameters.graph.fromJson<DependencyGraphView>()
       val explodedBytecode = parameters.explodedBytecode.fromJsonSet<ExplodingBytecode>()
       val explodingAbi = parameters.explodingAbi.fromNullableJsonSet<ExplodingAbi>()
+      val explodingAbiKlib = parameters.explodingAbiKlib.fromNullableJsonSet<LocalKlib>()
       val explodedSourceCode = parameters.explodedSourceCode.fromJsonSet<ExplodingSourceCode>()
       val androidResSource = parameters.androidResSource.fromNullableJsonSet<AndroidResSource>()
       val androidResSourceRuntime = parameters.androidResSourceRuntime.fromNullableJsonSet<AndroidResSource>()
@@ -221,6 +230,20 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
           CodeSourceBuilder(abi.className).apply {
             exposedClasses.addAll(abi.exposedClasses)
             kmpSourceSetName = abi.kmpSourceSetName
+          },
+          CodeSourceBuilder::concat
+        )
+      }
+      explodingAbiKlib.forEach { localKlib ->
+        builders.merge(
+          localKlib.uniqueName,
+          CodeSourceBuilder(localKlib.uniqueName).apply {
+            kind = CodeSource.Kind.KOTLIN
+            exposedClasses.addAll(localKlib.symbols)
+            // TODO(tsr): not super useful for this case, as it contains the `target` in the path, and we can't map that
+            //  to the source file.
+            relativePath = localKlib.relativePath
+            //kmpSourceSetName = abi.kmpSourceSetName // TODO(tsr): associate to the source set name somehow?
           },
           CodeSourceBuilder::concat
         )

@@ -1,9 +1,10 @@
 // Copyright (c) 2026. Tony Robalik.
 // SPDX-License-Identifier: Apache-2.0
-package com.autonomousapps.internal
+package com.autonomousapps.internal.classloading
 
 import com.autonomousapps.artifacts.dependencyScopeConfiguration
 import com.autonomousapps.artifacts.resolvableConfiguration
+import com.autonomousapps.internal.BuildConfig
 import org.gradle.api.NamedDomainObjectProvider
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
@@ -49,7 +50,5 @@ internal object KotlinMetadataClasspath {
   }
 
   /** Returns the resolvable configuration as a lazy provider suitable for a task input. */
-  fun of(project: Project): NamedDomainObjectProvider<out Configuration> {
-    return project.configurations.named(RESOLVABLE)
-  }
+  fun of(project: Project): NamedDomainObjectProvider<out Configuration> = project.configurations.named(RESOLVABLE)
 }

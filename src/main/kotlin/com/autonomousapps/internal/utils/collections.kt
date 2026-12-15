@@ -161,6 +161,10 @@ internal inline fun <T, R : Any> Iterable<T>.mapNotNullToSet(transform: (T) -> R
   return mapNotNullTo(HashSet(), transform)
 }
 
+internal inline fun <T, R : Any> Iterable<T>.mapNotNullToOrderedSet(transform: (T) -> R?): Set<R> {
+  return mapNotNullTo(TreeSet(), transform)
+}
+
 /**
  * Sort elements keeping Comparable-equal elements (stable sorting).
  * This method has different semantics with standard toSortedSet(Comparator).
@@ -316,6 +320,12 @@ internal inline fun <K, V> Map<K, V>.ifNotEmpty(block: (Map<K, V>) -> Unit) {
 }
 
 internal fun <K, V> Map<V, K>.reversed() = entries.associateBy({ it.value }) { it.key }
+
+internal fun <K, V> MutableMap<K, MutableSet<V>>.merge(k: K, v: V): MutableSet<V>? {
+  return merge(k, mutableSetOf(v)) { acc, inc ->
+    acc.apply { addAll(inc) }
+  }
+}
 
 /**
  * Returns a list of values built from the elements of `this` collection, the [second] collection, and the [third]

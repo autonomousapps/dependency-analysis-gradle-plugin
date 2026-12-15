@@ -79,22 +79,22 @@ class DependencyAdviceExplainerTest {
       Source: debug, main
       -------------------
       * Exposes 5 classes: One, Two, Three, Four, Five (implies api).
-      * Uses 1 annotation: Proc1 (implies annotationProcessor).
       * Imports 1 annotation: Proc1 (implies annotationProcessor).
       * Imports 2 constants: Const1, Const2 (implies implementation).
-      * Uses 6 classes, 5 of which are shown: One, Two, Three, Four, Five (implies implementation).
+      * Imports 2 resources: drawable, string (implies implementation).
       * Imports 6 classes, 5 of which are shown: One, Two, Three, Four, Five (implies implementation).
       * Imports 6 inline members, 5 of which are shown: One, Two, Three, Four, Five (implies implementation).
       * Provides 1 lint registry: LintRegistry (implies runtimeOnly).
-      * Provides 2 native binaries: foo, bar (implies runtimeOnly).
-      * Imports 2 resources: drawable, string (implies implementation).
-      * Uses 2 resources: StyleParentRef(styleParent=AppCompat), AttrRef(type=drawable, id=logo) (implies implementation).
-      * Uses 1 resource: AttrRef(type=style, id=leak_canary_LeakCanary_Base) (implies runtimeOnly).
-      * Provides 2 assets: raw1, raw2 (implies runtimeOnly).
-      * Provides 2 Android Services: Service1, Service2 (implies runtimeOnly).
       * Provides 2 Android Providers: Provider1, Provider2 (implies runtimeOnly).
+      * Provides 2 Android Services: Service1, Service2 (implies runtimeOnly).
+      * Provides 2 assets: raw1, raw2 (implies runtimeOnly).
+      * Provides 2 native binaries: foo, bar (implies runtimeOnly).
       * Provides 2 security providers: SecurityProvider1, SecurityProvider2 (implies runtimeOnly).
       * Provides 2 service loaders: ServiceLoader1, ServiceLoader2 (implies runtimeOnly).
+      * Uses 1 annotation: Proc1 (implies annotationProcessor).
+      * Uses 1 resource: AttrRef(type=style, id=leak_canary_LeakCanary_Base) (implies runtimeOnly).
+      * Uses 2 resources: StyleParentRef(styleParent=AppCompat), AttrRef(type=drawable, id=logo) (implies implementation).
+      * Uses 6 classes, 5 of which are shown: One, Two, Three, Four, Five (implies implementation).
     """.trimIndent()
       )
     }
@@ -141,10 +141,10 @@ class DependencyAdviceExplainerTest {
 
       Source: debug, main
       -------------------
-      * Provides annotations (implies compileOnly).
       * Imports 2 constants: Const1, Const2 (implies compileOnly).
-      * Uses 6 classes, 5 of which are shown: One, Two, Three, Four, Five (implies compileOnly).
       * Imports 6 classes, 5 of which are shown: One, Two, Three, Four, Five (implies compileOnly).
+      * Provides annotations (implies compileOnly).
+      * Uses 6 classes, 5 of which are shown: One, Two, Three, Four, Five (implies compileOnly).
     """.trimIndent()
       )
     }

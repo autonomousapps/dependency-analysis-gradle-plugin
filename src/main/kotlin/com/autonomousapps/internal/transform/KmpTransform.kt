@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.autonomousapps.internal.transform
 
+import com.autonomousapps.graph.Graphs.lowestCommonAncestorOrNull
 import com.autonomousapps.internal.DependencyScope
+import com.autonomousapps.internal.transform.KmpTransform.SourceSetAndConfiguration.Companion.sourceSetNames
 import com.autonomousapps.internal.utils.*
 import com.autonomousapps.model.Advice
 import com.autonomousapps.model.Coordinates
@@ -12,10 +14,12 @@ import com.autonomousapps.model.internal.declaration.ConfigurationNames
 import com.autonomousapps.model.internal.declaration.Declaration
 import com.autonomousapps.model.internal.intermediates.Reason
 import com.autonomousapps.model.internal.intermediates.Usage
+import com.autonomousapps.model.internal.kmp.SourceGraph
 import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.model.source.SourceKind
 
 internal class KmpTransform(
+  private val kmpSourceGraph: SourceGraph,
   coordinates: Coordinates,
   declarations: Set<Declaration>,
   explicitSourceSets: Set<String>,
@@ -33,8 +37,6 @@ internal class KmpTransform(
   isKaptApplied = isKaptApplied,
 ) {
 
-  // TODO(tsr): ultimately I want to replace the original reduce function with something much simpler and more tailored
-  //  to the KMP use-case.
   override fun reduce(usages: Set<Usage>): Set<Advice> {
     val advice = mutableSetOf<Advice>()
 
@@ -169,10 +171,16 @@ internal class KmpTransform(
       { it.isRemove() || it.isRemoveCompileOnly() },
     )
 
+    val adviceByCoordinates = mutableMapOf<Coordinates, MutableSet<Advice>>()
+
     add.forEach { theAdd ->
+      var removed = false
+
       remove
         .find { theRemove -> theRemove.coordinates == theAdd.coordinates }
         ?.let { theRemove ->
+          removed = true
+
           // nb: this code block is duplicated exactly above.
           // Replace add + remove => change.
           advice -= theAdd
@@ -185,7 +193,32 @@ internal class KmpTransform(
             toConfiguration = theAdd.toConfiguration!!
           )
         }
+
+      if (!removed) {
+        adviceByCoordinates.merge(theAdd.coordinates, theAdd)
+      }
     }
+
+    // sometimes we'll get advice to add the same thing to multiple configurations that are already related. E.g.:
+    // 1. add `androidx.compose.runtime:runtime-android` to `androidHostTestImplementation`
+    // 2. add `androidx.compose.runtime:runtime-android` to `commonMainImplementation`
+    // `androidHostTestImplementation` effectively extends from `commonMainImplementation`, so we want to remove it.
+    adviceByCoordinates
+      .filter { it.value.size > 1 }
+      .forEach { (_, addAdvice) ->
+        val sourceSetAndConfigurations = addAdvice.map { SourceSetAndConfiguration.of(it) }
+        val lca = kmpSourceGraph.graph.lowestCommonAncestorOrNull(
+          KmpSourceKind.COMMON_MAIN_NAME,
+          sourceSetAndConfigurations.sourceSetNames(),
+        )
+
+        if (lca != null) {
+          val badConfigurationNames = sourceSetAndConfigurations
+            .filter { it.sourceSetName != lca }
+            .map { it.toConfiguration }
+          advice.removeIf { it.toConfiguration in badConfigurationNames }
+        }
+      }
 
     // reduce "add to commonMainApi and add to commonTestImplementation" to "add to commonMainApi"
     if (add.any { it.toConfiguration!!.startsWith(KmpSourceKind.COMMON_MAIN_NAME) }) {
@@ -204,5 +237,26 @@ internal class KmpTransform(
       .filterNot { isDeclaredInRelatedSourceSet(advice, it) }
       .map { downgradeTestDependencies(it) }
       .toSet()
+  }
+
+  private class SourceSetAndConfiguration(
+    val sourceSetName: String,
+    val toConfiguration: String,
+  ) {
+    companion object {
+      fun of(advice: Advice): SourceSetAndConfiguration {
+        val toConfiguration = requireNotNull(advice.toConfiguration) { "Expected add-advice. Was $advice" }
+        val sourceSetName = requireNotNull(DependencyScope.sourceSetName(toConfiguration)) {
+          "Expected non-null sourceSetName. Couldn't compute from toConfiguration='$toConfiguration'"
+        }
+
+        return SourceSetAndConfiguration(
+          sourceSetName = sourceSetName,
+          toConfiguration = toConfiguration,
+        )
+      }
+
+      fun List<SourceSetAndConfiguration>.sourceSetNames(): List<String> = map { it.sourceSetName }
+    }
   }
 }
