@@ -172,7 +172,7 @@ internal abstract class AbstractDependencyAnalyzer(
 
   private fun registerComputeDominatorTreeForRuntimeTask(
     artifactsReportTask: TaskProvider<ArtifactsReportTask>,
-    graphViewTask: TaskProvider<GraphViewTask>
+    graphViewTask: TaskProvider<GraphViewTask>,
   ): TaskProvider<ComputeDominatorTreeTask> {
     return project.tasks.register(
       "computeDominatorTreeRuntime$taskNameSuffix",

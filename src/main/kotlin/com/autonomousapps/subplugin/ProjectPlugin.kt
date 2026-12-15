@@ -768,7 +768,7 @@ internal class ProjectPlugin(private val project: Project) {
    * well.
    */
   private fun Project.configureKotlinMultiplatformProject() {
-    // TODO move
+    // We must have this here since it relies on KGP artifacts that are only guaranteed to be present here.
     val supportedPlatformTypes = setOf(KotlinPlatformType.androidJvm, KotlinPlatformType.jvm, KotlinPlatformType.native)
 
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
@@ -892,7 +892,7 @@ internal class ProjectPlugin(private val project: Project) {
     val graphViewRuntimeTask = dependencyAnalyzer.registerGraphViewRuntimeTask(findDeclarationsTask)
 
     reasonTask.configure { t ->
-      t.dependencyGraphViews.add(graphViewCompileTask.flatMap { it.output /* compile graph */ })
+      t.dependencyGraphViews.add(graphViewCompileTask.flatMap { it.output })
       if (graphViewRuntimeTask != null) {
         t.dependencyGraphViews.add(graphViewRuntimeTask.flatMap { it.output })
       }
@@ -1102,7 +1102,7 @@ internal class ProjectPlugin(private val project: Project) {
       t.buildPath.set(buildPath(dependencyAnalyzer.compileConfigurationName))
       t.dependencyGraphViews.add(graphViewCompileTask.flatMap { it.output })
       if (graphViewRuntimeTask != null) {
-        t.dependencyGraphViews.add(graphViewCompileTask.flatMap { it.output })
+        t.dependencyGraphViews.add(graphViewRuntimeTask.flatMap { it.output })
       }
     }
   }
