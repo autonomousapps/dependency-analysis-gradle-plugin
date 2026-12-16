@@ -57,7 +57,7 @@ internal class FunctionalTest {
             )
 
             buildscript = BuildscriptBlock(
-              repositories = Repositories.DEFAULT_PLUGINS,
+              repositories = Repositories.DEFAULT_PLUGINS_MIRROR_US,
               dependencies = Dependencies(variantArtifacts),
             )
 
@@ -137,7 +137,7 @@ internal class FunctionalTest {
             )
 
             buildscript = BuildscriptBlock(
-              repositories = Repositories.DEFAULT_PLUGINS,
+              repositories = Repositories.DEFAULT_PLUGINS_MIRROR_US,
               dependencies = Dependencies(variantArtifacts),
             )
 
