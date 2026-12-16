@@ -20,7 +20,7 @@ public class PluginManagement(
   public companion object {
     @JvmField
     public val DEFAULT: PluginManagement = PluginManagement(
-      repositories = Repositories.DEFAULT_PLUGINS
+      repositories = Repositories.DEFAULT_PLUGINS_MIRROR_US
     )
   }
 }
