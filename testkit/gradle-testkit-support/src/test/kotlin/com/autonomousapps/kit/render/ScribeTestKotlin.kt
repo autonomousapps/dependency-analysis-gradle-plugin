@@ -718,7 +718,7 @@ internal class ScribeTestKotlin {
 
     @Test fun `can render iOS targets`() {
       val kotlin = with(Kotlin.Builder(buildScript)) {
-        nativeTargets = listOf(KotlinNativeTarget.iosArm64(), KotlinNativeTarget.iosSimulatorArm64())
+        nativeTargets = mutableListOf(KotlinNativeTarget.iosArm64(), KotlinNativeTarget.iosSimulatorArm64())
         build()
       }
 
