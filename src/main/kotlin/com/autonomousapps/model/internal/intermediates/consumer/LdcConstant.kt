@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.autonomousapps.model.internal.intermediates.consumer
 
+import com.autonomousapps.model.internal.intermediates.producer.Constant
+
 /**
  * This class corresponds to the
  * [`ldc` bytecode instruction](https://docs.oracle.com/javase/specs/jvms/se24/html/jvms-6.html#jvms-6.5.ldc), hence the
@@ -37,6 +39,8 @@ internal data class LdcConstant(
         value = value.toString(),
       )
     }
+
+    fun of(constant: Constant): LdcConstant = LdcConstant(constant.descriptor, constant.value)
 
     /**
      * We do this because the producer side gives us descriptors, and that's a simpler canonical form for equivalence-
