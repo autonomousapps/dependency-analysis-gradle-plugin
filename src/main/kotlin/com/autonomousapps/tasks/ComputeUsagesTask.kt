@@ -17,6 +17,7 @@ import com.autonomousapps.model.internal.intermediates.ClassReference
 import com.autonomousapps.model.internal.intermediates.DependencyTraceReport.Kind
 import com.autonomousapps.model.internal.intermediates.DependencyTraceReports
 import com.autonomousapps.model.internal.intermediates.Reason
+import com.autonomousapps.model.internal.intermediates.consumer.LdcConstant
 import com.autonomousapps.model.source.SourceKind
 import com.autonomousapps.visitor.GraphViewReader
 import com.autonomousapps.visitor.GraphViewVisitor
@@ -702,14 +703,7 @@ private class GraphVisitor(
     val inferredUsages = context.project.inferredConstants
     val usedConstants = capability.constants.asSequence()
       .flatMap { it.value }
-      .filter { candidate ->
-        val descriptor = candidate.descriptor
-        val value = candidate.value
-
-        inferredUsages.any { usage ->
-          descriptor == usage.descriptor && value == usage.value
-        }
-      }
+      .filter { candidate -> inferredUsages.contains(LdcConstant.of(candidate)) }
       .toSortedSet()
 
     val candidateImports = capability.constants.asSequence()
@@ -1115,3 +1109,4 @@ private class ResByResAnalysisResult(
 private fun Set<ClassReference>.getPrimarySourceKind(sourceSetNameMatcher: KmpSourceSetNameMatcher): SourceKind {
   return sourceSetNameMatcher.getLowestCommonAncestor(this)
 }
+
