@@ -6,6 +6,7 @@ import com.autonomousapps.extension.DependenciesHandler.SerializableBundles
 import com.autonomousapps.graph.Graphs.children
 import com.autonomousapps.graph.Graphs.reachableNodes
 import com.autonomousapps.internal.utils.filterToOrderedSet
+import com.autonomousapps.internal.utils.mapToOrderedSet
 import com.autonomousapps.model.*
 import com.autonomousapps.model.Coordinates.Companion.copy
 import com.autonomousapps.model.internal.DependencyGraphView
@@ -22,11 +23,12 @@ import com.autonomousapps.model.internal.intermediates.Usage
  * |
  * C -> used as API, part of bundle with B. Should not be declared!
  */
-@Suppress("UnstableApiUsage")
 internal class Bundles private constructor(
   private val dependencyUsages: Map<Coordinates, Set<Usage>>,
+  private val dependencyGraph: Map<String, DependencyGraphView>,
   private val declarations: Set<Declaration>,
   private val configurationNames: ConfigurationNames,
+  private val autoBundleMavenGroups: Boolean,
 ) {
 
   // a sort of adjacency-list structure
@@ -37,6 +39,18 @@ internal class Bundles private constructor(
 
   // if a set of rules has a primary identifier, use this to map advice to it
   private val primaryPointers = mutableMapOf<Coordinates, Coordinates>()
+
+  // TODO cleanup
+//  // the set of artifact groups represented in the dependency declarations
+//  private val declarationGroups by unsafeLazy {
+//    declarations.asSequence()
+//      .map { it.identifier }
+//      // only the external modules (which have optional versions)
+//      .filter { !it.startsWith(':') && it.contains(':') }
+//      // get the group
+//      .map { it.substringBefore(':') }
+//      .toSortedSet()
+//  }
 
   operator fun set(parentNode: Coordinates, childNode: Coordinates) {
     // nb: parents point to themselves as well. This is what lets DoubleDeclarationsSpec pass.
@@ -54,6 +68,41 @@ internal class Bundles private constructor(
   fun findParent(coordinates: Coordinates): Coordinates? = parentPointers[coordinates]
 
   fun hasParent(coordinates: Coordinates): Boolean = findParent(coordinates) != null
+
+  // TODO this could be more computationally efficient, I think
+  // TODO: absolutely add unit tests for this
+  fun isAutoGroup(coordinates: Coordinates, originalAdvice: Set<Advice>): Boolean {
+    if (!autoBundleMavenGroups) return false
+    // We only support external modules with this feature. They're outside our control.
+    if (coordinates !is ModuleCoordinates) return false
+
+    val group = coordinates.identifier.substringBefore(':')
+    val maybeParents = declarations.filter { declaration -> declaration.identifier.substringBefore(':') == group }
+
+    // If no parent candidates, then we have to keep this add-advice.
+    if (maybeParents.isEmpty()) return false
+
+    // Check parent candidates are used by looking for remove-advice (a heuristic).
+    val maybeParentIds = maybeParents.mapToOrderedSet { it.identifier }
+    val unusedIds = originalAdvice.asSequence()
+      .filter { it.isAnyRemove() }
+      .map { it.coordinates.identifier }
+      .toSortedSet()
+    val usedMaybeParentIds = maybeParentIds.filterToOrderedSet { p -> p !in unusedIds }
+
+    // If there are no *used* parent candidates, then we have to keep this add-advice.
+    if (usedMaybeParentIds.isEmpty()) return false
+
+    // Finally, check that `coordinates` is actually reachable from the parent candidates (declarations).
+    return dependencyGraph.values
+      .any { graphView ->
+        usedMaybeParentIds.any { maybeParent ->
+          coordinates.identifier in graphView.graph
+            .reachableNodes { it.identifier == maybeParent }
+            .map { it.identifier }
+        }
+      }
+  }
 
   /**
    * Requirements for calling this method:
@@ -224,12 +273,19 @@ internal class Bundles private constructor(
       projectPath: String,
       dependencyGraph: Map<String, DependencyGraphView>,
       bundleRules: SerializableBundles,
+      autoBundleMavenGroups: Boolean,
       dependencyUsages: Map<Coordinates, Set<Usage>>,
       declarations: Set<Declaration>,
       configurationNames: ConfigurationNames,
       ignoreKtx: Boolean,
     ): Bundles {
-      val bundles = Bundles(dependencyUsages, declarations, configurationNames)
+      val bundles = Bundles(
+        dependencyUsages,
+        dependencyGraph,
+        declarations,
+        configurationNames,
+        autoBundleMavenGroups,
+      )
 
       // Handle bundles with primary entry points
       bundleRules.primaries.forEach { (name, primaryId) ->

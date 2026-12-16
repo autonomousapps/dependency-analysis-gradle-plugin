@@ -1117,6 +1117,7 @@ internal class ProjectPlugin(private val project: Project) {
       t.projectPath.set(theProjectPath)
       t.declarations.set(findDeclarationsTask.flatMap { it.output })
       t.bundles.set(dagpExtension.dependenciesHandler.serializableBundles())
+      t.autoBundleMavenGroups.set(dagpExtension.dependenciesHandler.autoBundleMavenGroups)
       t.supportedSourceSets.set(supportedSourceSetNames)
       t.ignoreKtx.set(dagpExtension.dependenciesHandler.ignoreKtx)
       t.explicitSourceSets.set(dagpExtension.dependenciesHandler.explicitSourceSets)
