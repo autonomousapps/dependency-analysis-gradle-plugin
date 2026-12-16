@@ -40,7 +40,7 @@ public class Kotlin @JvmOverloads constructor(
 
     public var androidLibraryTarget: AndroidLibraryTarget? = null
     public var jvmTarget: KotlinJvmTarget? = null
-    public var nativeTargets: List<KotlinNativeTarget> = emptyList()
+    public var nativeTargets: MutableList<KotlinNativeTarget> = mutableListOf()
 
     private var androidTargetBuilder: AndroidLibraryTarget.Builder? = null
     private var hierarchyTemplateBuilder: HierarchyTemplate.Builder? = null
@@ -85,6 +85,18 @@ public class Kotlin @JvmOverloads constructor(
     public fun jvm(artifactName: String? = null, compilations: String? = null) {
       val kotlinCompilations = compilations?.let { KotlinCompilations(it) }
       jvmTarget = KotlinJvmTarget(artifactName = artifactName, compilations = kotlinCompilations)
+    }
+
+    public fun iosArm64() {
+      nativeTargets.add(KotlinNativeTarget.iosArm64())
+    }
+
+    public fun iosSimulatorArm64() {
+      nativeTargets.add(KotlinNativeTarget.iosSimulatorArm64())
+    }
+
+    public fun iosX64() {
+      nativeTargets.add(KotlinNativeTarget.iosX64())
     }
 
     public fun sourceSets(block: (KotlinSourceSets.Builder) -> Unit) {
