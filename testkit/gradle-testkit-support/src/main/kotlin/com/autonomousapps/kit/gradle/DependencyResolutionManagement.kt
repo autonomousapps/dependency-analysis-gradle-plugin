@@ -41,7 +41,7 @@ public class DependencyResolutionManagement @JvmOverloads constructor(
   }
 
   public class Builder {
-    public var repositories: Repositories = Repositories.DEFAULT_DEPENDENCIES
+    public var repositories: Repositories = Repositories.DEFAULT_DEPENDENCIES_MIRROR_US
     public var repositoriesMode: RepositoriesMode? = null
     public var versionCatalogs: VersionCatalogs? = null
 
@@ -72,7 +72,7 @@ public class DependencyResolutionManagement @JvmOverloads constructor(
   public companion object {
     @JvmField
     public val DEFAULT: DependencyResolutionManagement = DependencyResolutionManagement(
-      repositories = Repositories.DEFAULT_DEPENDENCIES,
+      repositories = Repositories.DEFAULT_DEPENDENCIES_MIRROR_US,
     )
   }
 }
