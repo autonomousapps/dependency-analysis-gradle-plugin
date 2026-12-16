@@ -71,6 +71,12 @@ dependencies {
   functionalTestRuntimeOnly(libs.junit.launcher)
 }
 
+tasks.functionalTest {
+  javaLauncher.set(javaToolchains.launcherFor {
+    languageVersion.set(JavaLanguageVersion.of(17))
+  })
+}
+
 val publishToMavenCentral = tasks.named("publishToMavenCentral") {
   // Note that publishing a release requires a successful smokeTest
   if (isRelease) {
