@@ -277,9 +277,9 @@ internal class ProjectPlugin(private val project: Project) {
     pluginManager.withPlugin(COMPOSE_HOT_RELOAD) {
       dagpExtension.issueHandler.project(path) { handler ->
         handler.onUnusedDependencies { issue ->
-          issue.exclude(
-            "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64",
-            "org.jetbrains.compose.hot-reload:hot-reload-runtime-api",
+          issue.excludeRegex(
+            "org.jetbrains.compose.desktop:.*",
+            "org.jetbrains.compose.hot-reload:.*",
           )
         }
       }
