@@ -67,6 +67,15 @@ class PluginProvider(
 
   val springBoot: Plugin = Plugin("org.springframework.boot", springBootVersion)
 
+  val composeNoApply: Plugin = Plugin("org.jetbrains.compose", "1.13.0", false)
+  val composeNoVersion: Plugin = Plugin("org.jetbrains.compose")
+
+  val kotlinComposeNoApply: Plugin = Plugin("org.jetbrains.kotlin.plugin.compose", kotlinVersion, false)
+  val kotlinComposeNoVersion: Plugin = Plugin("org.jetbrains.kotlin.plugin.compose")
+
+  val kotlinSerializationNoApply: Plugin = Plugin("org.jetbrains.kotlin.plugin.serialization", kotlinVersion, false)
+  val kotlinSerializationNoVersion: Plugin = Plugin("org.jetbrains.kotlin.plugin.serialization")
+
   /*
    * Core plugins. This layer exists for ease of writing test fixtures.
    */

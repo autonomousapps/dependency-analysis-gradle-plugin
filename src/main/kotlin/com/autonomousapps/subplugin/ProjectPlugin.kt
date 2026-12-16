@@ -44,6 +44,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
+import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val APPLICATION_PLUGIN = "application"
@@ -68,6 +69,7 @@ private val ANDROID_PLUGINS = listOf(
   ANDROID_KMP_LIBRARY_PLUGIN,
 )
 
+private const val COMPOSE_HOT_RELOAD = "org.jetbrains.compose.hot-reload"
 private const val KOTLIN_ANDROID_PLUGIN = "org.jetbrains.kotlin.android"
 private const val KOTLIN_JVM_PLUGIN = "org.jetbrains.kotlin.jvm"
 private const val KOTLIN_MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
@@ -270,6 +272,18 @@ internal class ProjectPlugin(private val project: Project) {
       // Since AGP 9, Kotlin is always implicitly available
       .plus(ANDROID_PLUGINS)
       .forEach { p -> pluginManager.withPlugin(p, handleKotlin) }
+
+    // If it's a compose project, these dependencies are added automatically on the jvmDev source set
+    pluginManager.withPlugin(COMPOSE_HOT_RELOAD) {
+      dagpExtension.issueHandler.project(path) { handler ->
+        handler.onUnusedDependencies { issue ->
+          issue.exclude(
+            "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64",
+            "org.jetbrains.compose.hot-reload:hot-reload-runtime-api",
+          )
+        }
+      }
+    }
 
     // If it's a Scala project, it needs the scala-library dependency.
     pluginManager.withPlugin(SCALA_PLUGIN) {
@@ -769,7 +783,12 @@ internal class ProjectPlugin(private val project: Project) {
    */
   private fun Project.configureKotlinMultiplatformProject() {
     // We must have this here since it relies on KGP artifacts that are only guaranteed to be present here.
-    val supportedPlatformTypes = setOf(KotlinPlatformType.androidJvm, KotlinPlatformType.jvm, KotlinPlatformType.native)
+    val supportedPlatformTypes = EnumSet.of(KotlinPlatformType.androidJvm, KotlinPlatformType.jvm, KotlinPlatformType.native)
+    val isSupportedCompilation: (KotlinCompilation<*>) -> Boolean = { compilation ->
+      // TODO: jvmDev is added by the hot-reload-gradle-plugin, which is added by the compose plugin
+//      !(compilation.name == "dev" && compilation.target.name == "jvm")
+      compilation.platformType in supportedPlatformTypes
+    }
 
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
     val findKmpSourcesTask = FindKmpSourcesTask.register(this, kotlin)
@@ -777,7 +796,7 @@ internal class ProjectPlugin(private val project: Project) {
     kotlin
       .targets
       .configureEach { target ->
-        println("CONFIGURING KMP target='${target.name}', platformType='${target.platformType}' (${target.javaClass.simpleName})")
+//        println("CONFIGURING KMP target='${target.name}', platformType='${target.platformType}' (${target.javaClass.simpleName})")
         target.compilations
           // TODO(tsr): requiring the `runtimeDependencyConfigurationName` to be non-null seems to be equivalent to only
           //  configuring the JVM and Android targets.
@@ -785,28 +804,27 @@ internal class ProjectPlugin(private val project: Project) {
           // nb: there are no "common" targets. Those source sets must be incorporated into the actual targets as file
           // collections.
 //          .matching { compilation ->
-//            val hasRuntime = compilation.runtimeDependencyConfigurationName != null
-//            if (!hasRuntime) {
-//              println(" SKIPPING target='${compilation.target}', compilation='${compilation.name}' (${compilation.javaClass.simpleName})")
-//            }
-//            hasRuntime
+//            compilation.runtimeDependencyConfigurationName != null
 //          }
-          .matching { compilation -> compilation.platformType in supportedPlatformTypes }
           .configureEach { compilation ->
-            println(" CONFIGURING target='${compilation.target.name}', compilation='${compilation.name}' (${compilation.javaClass.simpleName})")
-            try {
-              val hasAbi = hasAbi(compilation)
+            if (isSupportedCompilation(compilation)) {
+              println("CONFIGURING target='${compilation.target.name}', compilation='${compilation.name}' platformType='${compilation.target.platformType}' (${compilation.javaClass.simpleName})")
+              try {
+                val hasAbi = hasAbi(compilation)
 
-              val dependencyAnalyzer = KmpProjectAnalyzer(
-                project = this,
-                compilation = compilation,
-                findKmpSourcesTask = findKmpSourcesTask,
-                hasAbi = hasAbi,
-              )
+                val dependencyAnalyzer = KmpProjectAnalyzer(
+                  project = this,
+                  compilation = compilation,
+                  findKmpSourcesTask = findKmpSourcesTask,
+                  hasAbi = hasAbi,
+                )
 
-              analyzeDependencies(dependencyAnalyzer)
-            } catch (_: UnknownTaskException) {
-              logger.warn("Skipping tasks creation for KMP target `{}`", target.name)
+                analyzeDependencies(dependencyAnalyzer)
+              } catch (_: UnknownTaskException) {
+                logger.warn("Skipping tasks creation for KMP target `{}`", compilation.target.name)
+              }
+            } else {
+              println("SKIPPING target='${compilation.target}', compilation='${compilation.name}' (${compilation.javaClass.simpleName})")
             }
           }
       }

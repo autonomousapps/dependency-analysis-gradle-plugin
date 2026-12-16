@@ -16,6 +16,7 @@ abstract class AbstractKmpProject extends AbstractProject {
    * Setting this value to 2.3.x essentially sets a minimum value of both Kotlin (2.3.0) and Gradle (9.4.0) for KMP
    * projects. This seems acceptable.
    */
+//  protected static final String KOTLIN_VERSION = '2.4.21' // TODO cleanup
   protected static final String KOTLIN_VERSION = '2.3.21'
 
   AbstractKmpProject(String kotlinVersion) {

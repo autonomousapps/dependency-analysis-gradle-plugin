@@ -1,0 +1,34 @@
+// Copyright (c) 2026. Tony Robalik.
+// SPDX-License-Identifier: Apache-2.0
+package com.autonomousapps.kmp
+
+import com.autonomousapps.kmp.projects.FieldSpottrProject
+
+import static com.autonomousapps.utils.Runner.build
+import static com.google.common.truth.Truth.assertThat
+
+final class FieldSpottrSpec extends AbstractKmpSpec {
+
+  // TODO: update names
+  def "can analyze the fieldspottr project (#gradleVersion)"() {
+    given:
+    def project = new FieldSpottrProject()
+    gradleProject = project.gradleProject
+
+    when: 'buildHealth'
+    build(gradleVersion, gradleProject.rootDir, ':buildHealth', '--rerun-tasks')//, ':models:reason', '--id', 'androidx.compose.runtime:runtime-annotation-jvm:')
+
+    then: 'buildHealth has expected results'
+    assertThat(project.actualBuildHealth()).containsExactlyElementsIn(project.expectedBuildHealth)
+
+    // TODO: fixDependencies
+//    when: 'fixDependencies'
+//    build(gradleVersion, gradleProject.rootDir, ':consumer:fixDependencies')
+//
+//    then: 'fixDependencies has expected results'
+//    assertThat(project.actualBuildscriptContent()).isEqualTo(project.expectedBuildScriptContent())
+
+    where:
+    gradleVersion << gradleVersions()
+  }
+}
