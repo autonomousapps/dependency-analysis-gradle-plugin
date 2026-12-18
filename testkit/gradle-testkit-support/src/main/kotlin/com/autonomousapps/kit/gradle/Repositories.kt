@@ -62,6 +62,12 @@ public class Repositories @JvmOverloads constructor(
     public val DEFAULT_DEPENDENCIES: Repositories = Repositories(Repository.DEFAULT.toMutableList())
 
     @JvmField
+    public val DEFAULT_DEPENDENCIES_MIRROR_US: Repositories = Repositories(Repository.DEFAULT_MIRROR_US.toMutableList())
+
+    @JvmField
     public val DEFAULT_PLUGINS: Repositories = Repositories(Repository.DEFAULT_PLUGINS.toMutableList())
+
+    @JvmField
+    public val DEFAULT_PLUGINS_MIRROR_US: Repositories = Repositories(Repository.DEFAULT_PLUGINS_MIRROR_US.toMutableList())
   }
 }

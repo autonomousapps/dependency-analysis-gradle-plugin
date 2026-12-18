@@ -41,5 +41,14 @@ object Plugins {
   @JvmStatic val kotlinMultiplatformNoVersion: Plugin = provider.kotlinMultiplatformNoVersion
   @JvmStatic val kotlinKaptNoVersion: Plugin = provider.kotlinKaptNoVersion
 
+  @JvmStatic val composeNoApply: Plugin = provider.composeNoApply
+  @JvmStatic val composeNoVersion: Plugin = provider.composeNoVersion
+
+  @JvmStatic val kotlinComposeNoApply: Plugin = provider.kotlinComposeNoApply
+  @JvmStatic val kotlinComposeNoVersion: Plugin = provider.kotlinComposeNoVersion
+
+  @JvmStatic val kotlinSerializationNoApply: Plugin = provider.kotlinSerializationNoApply
+  @JvmStatic val kotlinSerializationNoVersion: Plugin = provider.kotlinSerializationNoVersion
+
   @JvmStatic val springBoot: Plugin = provider.springBoot
 }

@@ -14,7 +14,7 @@ final class GraphViewCacheSpec extends AbstractJvmSpec {
     given:
     def project = new GraphViewCacheProject()
     gradleProject = project.gradleProject
-    def task = ':proj:graphViewMain'
+    def task = ':proj:graphViewCompileMain'
 
     when: 'First build'
     def result = build(gradleVersion, gradleProject.rootDir, task, '-Dv=0.3.0-alpha27')

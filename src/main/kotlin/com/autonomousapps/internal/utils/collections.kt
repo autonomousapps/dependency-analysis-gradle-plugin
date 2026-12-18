@@ -317,6 +317,12 @@ internal inline fun <K, V> Map<K, V>.ifNotEmpty(block: (Map<K, V>) -> Unit) {
 
 internal fun <K, V> Map<V, K>.reversed() = entries.associateBy({ it.value }) { it.key }
 
+internal fun <K, V> MutableMap<K, MutableSet<V>>.merge(k: K, v: V): MutableSet<V>? {
+  return merge(k, mutableSetOf(v)) { acc, inc ->
+    acc.apply { addAll(inc) }
+  }
+}
+
 /**
  * Returns a list of values built from the elements of `this` collection, the [second] collection, and the [third]
  * collection with the same index using the provided [transform] function applied to each trio of elements. The returned

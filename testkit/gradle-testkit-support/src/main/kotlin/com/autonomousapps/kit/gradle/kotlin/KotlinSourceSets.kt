@@ -56,6 +56,16 @@ public class KotlinSourceSets(
       named("jvmTest", block)
     }
 
+    /** Configure the default "nativeMain" source set. */
+    public fun nativeMain(block: (KotlinSourceSet.Builder) -> Unit) {
+      named("nativeMain", block)
+    }
+
+    /** Configure the default "iosMain" source set. */
+    public fun iosMain(block: (KotlinSourceSet.Builder) -> Unit) {
+      named("iosMain", block)
+    }
+
     /** Create and configure a custom source set named [name]. */
     public fun named(name: String, block: (KotlinSourceSet.Builder) -> Unit) {
       val builder = sourceSetsBuilders.computeIfAbsent(name) { KotlinSourceSet.Builder(name) }

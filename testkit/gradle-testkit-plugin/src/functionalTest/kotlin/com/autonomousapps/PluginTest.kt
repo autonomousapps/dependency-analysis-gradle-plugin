@@ -106,7 +106,7 @@ private class PluginProject : AbstractGradleProject() {
 
   private fun build(): GradleProject {
     val buildscriptBlock = BuildscriptBlock(
-      repositories = Repositories.DEFAULT_PLUGINS,
+      repositories = Repositories.DEFAULT_PLUGINS_MIRROR_US,
       dependencies = Dependencies(classpath("com.autonomousapps:gradle-testkit-plugin:+"))
     )
     val testkitPlugin = Plugin("com.autonomousapps.testkit")

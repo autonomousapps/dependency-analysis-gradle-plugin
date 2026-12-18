@@ -16,7 +16,6 @@ import org.gradle.api.provider.ListProperty
  * the classpath, as a dependency resolution engine (such as Gradle's) understands it. [name] is the Android variant, or
  * the JVM [SourceSet][org.gradle.api.tasks.SourceSet], that it represents.
  */
-@Suppress("UnstableApiUsage") // Guava graphs
 internal class DependencyGraphView(
   val sourceKind: SourceKind,
   /** E.g. `compileClasspath` or `debugRuntimeClasspath`. */

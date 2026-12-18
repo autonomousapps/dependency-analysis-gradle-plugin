@@ -253,7 +253,7 @@ internal class ProjectHealthConsoleReportBuilder(
         val data = transform(a)
         val key = DependencyScope.sourceSetName(data.first) ?: unknownKey
 
-        adviceBySourceSetName.merge(key, sortedSetOf(a)) { acc, inc ->
+        adviceBySourceSetName.merge(key, sortedSetOf(Advice.BY_CONFIGURATION, a)) { acc, inc ->
           acc.apply { addAll(inc) }
         }
       }

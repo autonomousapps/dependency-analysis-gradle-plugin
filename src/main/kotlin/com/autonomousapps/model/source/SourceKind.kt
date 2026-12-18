@@ -315,8 +315,10 @@ public data class KmpSourceKind(
     val JVM_TEST = of(JVM_TEST_NAME)
 
     fun of(compilation: KotlinCompilation<*>): KmpSourceKind {
+      // TODO
       val runtimeClasspathName = compilation.runtimeDependencyConfigurationName
-        ?: error("Kotlin compilation ${compilation.name} has null 'runtimeDependencyConfigurationName'")
+        ?: "n/a"
+//        ?: error("Kotlin compilation ${compilation.name} has null 'runtimeDependencyConfigurationName'")
 
       return KmpSourceKind(
         name = compilation.defaultSourceSet.name,

@@ -34,9 +34,7 @@ internal data class Usage(
   fun isRuntimeUsage(): Boolean = bucket.isRuntimeBucket()
 
   /** @see [SourceKind.runtimeMatches] */
-  fun runtimeMatches(classpaths: Collection<String>): Boolean {
-    return sourceKind.runtimeMatches(classpaths)
-  }
+  fun runtimeMatches(classpaths: Collection<String>): Boolean = sourceKind.runtimeMatches(classpaths)
 }
 
 internal class UsageBuilder(

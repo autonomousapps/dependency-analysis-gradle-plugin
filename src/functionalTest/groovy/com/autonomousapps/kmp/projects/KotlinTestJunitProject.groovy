@@ -27,7 +27,7 @@ final class KotlinTestJunitProject extends AbstractKmpProject {
           bs.plugins = androidKmpLibrary
           bs.kotlinKmp { k ->
             k.nativeTargets = [KotlinNativeTarget.iosArm64(), KotlinNativeTarget.iosSimulatorArm64()]
-            k.androidLibrary { a ->
+            k.android { a ->
               a.namespace = 'dagp.consumer'
               a.compileSdk = 33
               a.minSdk = 24

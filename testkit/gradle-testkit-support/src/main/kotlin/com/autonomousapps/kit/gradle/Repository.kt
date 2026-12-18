@@ -148,6 +148,9 @@ public sealed class Repository : Repositories.Element {
     @JvmField public val GOOGLE: Method = Method("google")
     @JvmField public val GRADLE_PLUGIN_PORTAL: Method = Method("gradlePluginPortal")
     @JvmField public val MAVEN_CENTRAL: Method = Method("mavenCentral")
+    @JvmField public val MAVEN_CENTRAL_GOOGLE_MIRROR_ASIA: Url = ofMaven("https://maven-central-asia.storage-download.googleapis.com/maven2")
+    @JvmField public val MAVEN_CENTRAL_GOOGLE_MIRROR_EUROPE: Url = ofMaven("https://maven-central-eu.storage-download.googleapis.com/maven2")
+    @JvmField public val MAVEN_CENTRAL_GOOGLE_MIRROR_US: Url = ofMaven("https://maven-central.storage-download.googleapis.com/maven2/")
     @JvmField public val MAVEN_LOCAL: Method = Method("mavenLocal")
     @JvmField public val SNAPSHOTS: Url = ofMaven("https://central.sonatype.com/repository/maven-snapshots/")
     @JvmField public val LIBS: FlatDir = FlatDir("libs")
@@ -174,11 +177,28 @@ public sealed class Repository : Repositories.Element {
     )
 
     @JvmField
+    public val DEFAULT_MIRROR_US: List<Repository> = listOf(
+      FUNC_TEST,
+      MAVEN_CENTRAL_GOOGLE_MIRROR_US,
+      GOOGLE,
+      MAVEN_CENTRAL,
+    )
+
+    @JvmField
     public val DEFAULT_PLUGINS: List<Repository> = listOf(
       FUNC_TEST,
       GRADLE_PLUGIN_PORTAL,
       MAVEN_CENTRAL,
-      GOOGLE
+      GOOGLE,
+    )
+
+    @JvmField
+    public val DEFAULT_PLUGINS_MIRROR_US: List<Repository> = listOf(
+      FUNC_TEST,
+      GRADLE_PLUGIN_PORTAL,
+      MAVEN_CENTRAL_GOOGLE_MIRROR_US,
+      GOOGLE,
+      MAVEN_CENTRAL,
     )
 
     @JvmStatic

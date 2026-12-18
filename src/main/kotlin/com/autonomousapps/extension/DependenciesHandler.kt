@@ -51,6 +51,10 @@ import javax.inject.Inject
  *       // 3: include all dependencies that match the regex as a single logical dependency
  *       include(".*kotlin-stdlib.*")
  *     }
+ *
+ *     // Automatically create bundles for every maven group
+ *     // Incubating
+ *     autoBundleMavenGroups()
  *   }
  * }
  * ```
@@ -75,6 +79,7 @@ public abstract class DependenciesHandler @Inject constructor(objects: ObjectFac
   public val map: MapProperty<String, String> = objects.mapProperty(String::class.java, String::class.java).convention(mutableMapOf())
 
   internal val bundles = objects.domainObjectContainer(BundleHandler::class.java)
+  internal val autoBundleMavenGroups = objects.property(Boolean::class.java).convention(false)
 
   init {
     // AppCompatActivity has an implicit reference to ViewModelProvider since it implements
@@ -103,12 +108,14 @@ public abstract class DependenciesHandler @Inject constructor(objects: ObjectFac
       it.includeDependency("org.jetbrains.kotlin:kotlin-test-junit5")
       it.includeDependency("org.jetbrains.kotlin:kotlin-test-junit")
       it.includeDependency("org.junit.jupiter:junit-jupiter-api")
-    }
-    // kotlin-test-junit provides junit, and Kotlin projects expect to declare the former.
-    bundle("__kotlin-test-junit") {
-      it.primary("org.jetbrains.kotlin:kotlin-test-junit")
       it.includeDependency("junit:junit")
     }
+    // TODO: cleanup. This rule conflicts with the above rule
+    // kotlin-test-junit provides junit, and Kotlin projects expect to declare the former.
+//    bundle("__kotlin-test-junit") {
+//      it.primary("org.jetbrains.kotlin:kotlin-test-junit")
+//      it.includeDependency("junit:junit")
+//    }
   }
 
   internal val explicitSourceSets = objects.setProperty(String::class.java).also {
@@ -168,6 +175,13 @@ public abstract class DependenciesHandler @Inject constructor(objects: ObjectFac
     }
   }
 
+  /** Automatically create bundles for every dependency group. */
+  @Incubating
+  public fun autoBundleMavenGroups() {
+    // TODO: vararg/list param specifying which groups to trust
+    autoBundleMavenGroups.set(true)
+  }
+
   private fun wrapException(e: GradleException) = if (e is InvalidUserDataException)
     GradleException("You must configure this project either at the root or the project level, not both", e)
   else e
@@ -214,7 +228,7 @@ public abstract class DependenciesHandler @Inject constructor(objects: ObjectFac
       ): SerializableBundles {
         val rules = mutableMapOf<String, Set<Regex>>()
         val primaries = mutableMapOf<String, String>()
-        bundles.asMap.map { (name, groups) ->
+        bundles.asMap.forEach { (name, groups) ->
           rules[name] = groups.includes.get()
 
           val primary = groups.primary.get()
