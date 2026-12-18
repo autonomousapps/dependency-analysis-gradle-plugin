@@ -403,11 +403,66 @@ final class FieldSpottrProject extends AbstractKmpProject {
    */
   private static List<Source> sharedSources() {
     return [
-      Source.kotlin(
+      Source
+        .kotlin(
+          '''
+            package dev.zacsweers.fieldspottr.data.work
+            
+            import android.content.Context
+            import androidx.work.CoroutineWorker
+            import androidx.work.ListenableWorker
+            import androidx.work.WorkerFactory
+            import androidx.work.WorkerParameters
+            
+            class OutboxDrainWorker(
+              context: Context,
+              params: WorkerParameters,
+            ) : CoroutineWorker(context, params) {
+              override suspend fun doWork(): Result = Result.success()
+            }
+            
+            class OutboxDrainWorkerFactory : WorkerFactory() {
+              override fun createWorker(
+                appContext: Context,
+                workerClassName: String,
+                workerParameters: WorkerParameters,
+              ): ListenableWorker? = null
+            }
+          '''
+        )
+        .withSourceSet('androidMain')
+        .build(),
+      Source
+        .kotlin(
+          '''
+            package dev.zacsweers.fieldspottr
+            
+            import android.app.Application
+            import com.bugsnag.android.Bugsnag
+            
+            class FieldSpottrApplication : Application() {
+              override fun onCreate() {
+                super.onCreate()
+                val isStarted = Bugsnag.isStarted()
+              }
+            }
+          '''
+        )
+        .withSourceSet('androidMain')
+        .build(),
+      Source
+        .kotlin(
         '''
           package dev.zacsweers.fieldspottr.data.work
           
           import android.content.Context
+          import androidx.work.ListenableWorker
+          import androidx.work.WorkerFactory
+          import androidx.work.WorkerParameters
+          import androidx.work.testing.TestListenableWorkerBuilder
+          import assertk.assertThat
+          import assertk.assertions.isTrue
+          import kotlin.test.Test
           import org.junit.runner.RunWith
           import org.robolectric.RobolectricTestRunner
           import org.robolectric.RuntimeEnvironment
@@ -417,11 +472,31 @@ final class FieldSpottrProject extends AbstractKmpProject {
           @Config(sdk = [33])
           class OutboxDrainWorkerTest {
             private val context: Context = RuntimeEnvironment.getApplication()
+            
+            @Test fun test() {
+              val worker = TestListenableWorkerBuilder<OutboxDrainWorker>(context)
+                .setWorkerFactory(OutboxDrainWorkerFactory())
+                .build()
+              assertThat(true).isTrue()
+            }
           }
         '''
       )
         .withSourceSet('androidHostTest')
-        .build()
+        .build(),
+//      Source
+//        .kotlin(
+//          '''
+//            package dev.zacsweers.fieldspottr
+//
+//            import androidx.compose.runtime.Composable
+//
+//            @Composable fun foo() {}
+//          '''
+//        )
+//        .withPath('dev.zacsweers.fieldspottr', 'Foo')
+//        .withSourceSet('commonMain')
+//        .build(),
     ]
   }
 
@@ -438,10 +513,15 @@ final class FieldSpottrProject extends AbstractKmpProject {
     Advice.ofAdd(moduleCoordinates('org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0'), 'implementation')
   ]
 
+  private static final Set<Advice> sharedAdvice = [
+    Advice.ofRemove(moduleCoordinates('com.bugsnag:bugsnag-android:6.28.2'), 'androidMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('com.bugsnag:bugsnag-android-core:6.28.2'), 'androidMainImplementation')
+  ]
+
   final Set<ProjectAdvice> expectedBuildHealth = [
     projectAdviceForDependencies(':generator', generatorAdvice),
     emptyProjectAdviceFor(':models'),
-    emptyProjectAdviceFor(':shared'),
+    projectAdviceForDependencies(':shared', sharedAdvice),
   ]
 
   /*

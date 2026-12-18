@@ -16,7 +16,8 @@ final class FieldSpottrSpec extends AbstractKmpSpec {
     gradleProject = project.gradleProject
 
     when: 'buildHealth'
-    build(gradleVersion, gradleProject.rootDir, ':buildHealth', '--rerun-tasks')//, ':generator:reason', '--id', 'org.jetbrains.kotlinx:kotlinx-coroutines-core:')
+    build(gradleVersion, gradleProject.rootDir, ':buildHealth')//, '--rerun-tasks')//, ':shared:reason', '--id', 'androidx.compose.runtime:runtime-android:')
+//    build(gradleVersion, gradleProject.rootDir, ':shared:computeAdvice', '--rerun-tasks')//, ':shared:reason', '--id', 'androidx.compose.runtime:runtime-android:')
 
     then: 'buildHealth has expected results'
     assertThat(project.actualBuildHealth()).containsExactlyElementsIn(project.expectedBuildHealth)
