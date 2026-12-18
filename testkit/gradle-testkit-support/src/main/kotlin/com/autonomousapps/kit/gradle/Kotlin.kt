@@ -40,6 +40,7 @@ public class Kotlin @JvmOverloads constructor(
 
     public var androidLibraryTarget: AndroidLibraryTarget? = null
     public var jvmTarget: KotlinJvmTarget? = null
+    public var jvmTargetBuilder: KotlinJvmTarget.Builder? = null
     public var nativeTargets: MutableList<KotlinNativeTarget> = mutableListOf()
 
     private var androidTargetBuilder: AndroidLibraryTarget.Builder? = null
@@ -87,6 +88,30 @@ public class Kotlin @JvmOverloads constructor(
       jvmTarget = KotlinJvmTarget(artifactName = artifactName, compilations = kotlinCompilations)
     }
 
+    /**
+     * ```
+     * kotlin {
+     *   // 1
+     *   jvm()
+     *   // 2
+     *   jvm("foo")
+     *   // 3
+     *   jvm(/* optional artifact name */) {
+     *     compilations { ... }
+     *     mainRun {
+     *       mainClass = "..."
+     *     }
+     *   }
+     * }
+     * ```
+     */
+    @JvmOverloads
+    public fun jvm(artifactName: String? = null, block: (KotlinJvmTarget.Builder) -> Unit) {
+      val jvmTargetBuilder = jvmTargetBuilder ?: KotlinJvmTarget.Builder(artifactName)
+      block(jvmTargetBuilder)
+      this.jvmTargetBuilder = jvmTargetBuilder
+    }
+
     public fun iosArm64() {
       nativeTargets.add(KotlinNativeTarget.iosArm64())
     }
@@ -109,7 +134,8 @@ public class Kotlin @JvmOverloads constructor(
       return Kotlin(
         jvmToolchain = jvmToolchain,
         androidTarget = androidTargetBuilder?.build(),
-        jvmTarget = jvmTarget,
+        // TODO(tsr): support multiple jvm() targets
+        jvmTarget = jvmTarget ?: jvmTargetBuilder?.build(),
         hierarchyTemplate = hierarchyTemplateBuilder?.build(),
         sourceSets = sourceSetsBuilder?.build(),
         nativeTargets = nativeTargets,
