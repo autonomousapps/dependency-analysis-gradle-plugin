@@ -794,6 +794,10 @@ internal class ProjectPlugin(private val project: Project) {
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
     val findKmpSourcesTask = FindKmpSourcesTask.register(this, kotlin)
 
+    computeAdviceTask.configure { t ->
+      t.kmpSourceGraph.set(findKmpSourcesTask.flatMap { it.outputGraph })
+    }
+
     kotlin
       .targets
       .configureEach { target ->
@@ -804,9 +808,7 @@ internal class ProjectPlugin(private val project: Project) {
           //  Not sure yet how to handle non-JVM/Android targets.
           // nb: there are no "common" targets. Those source sets must be incorporated into the actual targets as file
           // collections.
-//          .matching { compilation ->
-//            compilation.runtimeDependencyConfigurationName != null
-//          }
+//          .matching { compilation -> compilation.runtimeDependencyConfigurationName != null }
           .configureEach { compilation ->
             if (isSupportedCompilation(compilation)) {
               println("CONFIGURING target='${compilation.target.name}', compilation='${compilation.name}' platformType='${compilation.target.platformType}' (${compilation.javaClass.simpleName})")
