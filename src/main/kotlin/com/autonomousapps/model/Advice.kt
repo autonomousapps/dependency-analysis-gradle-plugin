@@ -31,6 +31,13 @@ public data class Advice(
     .compare(this, other)
 
   public companion object {
+    internal val BY_CONFIGURATION = Comparator<Advice> { left, right ->
+      compareBy<Advice, String?>(nullsLast()) { it.toConfiguration }
+        .thenComparing(compareBy<Advice, String?>(nullsLast()) { it.fromConfiguration })
+        .thenBy(Advice::coordinates)
+        .compare(left, right)
+    }
+
     @JvmStatic
     public fun ofAdd(coordinates: Coordinates, toConfiguration: String): Advice = Advice(
       coordinates = coordinates,
