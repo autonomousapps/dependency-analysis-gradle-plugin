@@ -12,6 +12,7 @@ import com.autonomousapps.Flags.androidIgnoredVariants
 import com.autonomousapps.Flags.checkBinaryCompat
 import com.autonomousapps.Flags.projectPathRegex
 import com.autonomousapps.Flags.shouldAnalyzeTests
+import com.autonomousapps.TASK_GROUP_DEP
 import com.autonomousapps.artifacts.Publisher.Companion.interProjectPublisher
 import com.autonomousapps.internal.AbiExclusions
 import com.autonomousapps.internal.KotlinMetadataClasspath
@@ -920,15 +921,18 @@ internal class ProjectPlugin(private val project: Project) {
      * Optional utility tasks (not part of buildHealth). Here because they can easily utilize DAGP's infrastructure.
      */
 
-    val resolveExternalDependencies = dependencyAnalyzer.registerResolveExternalDependenciesTask()
+    val resolveExternalDependenciesCompile = dependencyAnalyzer.registerResolveExternalDependenciesCompileTask()
+    val resolveExternalDependenciesRuntime = dependencyAnalyzer.registerResolveExternalDependenciesRuntimeTask()
 
     // Lifecycle tasks to resolve ALL external dependencies for ALL source sets.
     resolveExternalDependenciesTask.configure { t ->
-      t.dependsOn(resolveExternalDependencies)
+      t.dependsOn(resolveExternalDependenciesCompile)
+      resolveExternalDependenciesRuntime?.let { t.dependsOn(it) }
     }
 
     computeResolvedDependenciesTask.configure { t ->
-      t.externalDependencies.add(resolveExternalDependencies.flatMap { it.output })
+      t.externalDependencies.add(resolveExternalDependenciesCompile.flatMap { it.output })
+      resolveExternalDependenciesRuntime?.let { r -> t.externalDependencies.add(r.flatMap { it.output }) }
     }
 
     dependencyAnalyzer.registerDominatorTreeTasks(
@@ -1245,7 +1249,10 @@ internal class ProjectPlugin(private val project: Project) {
       t.useParenthesesForGroovy.set(dagpExtension.dependenciesHandler.useParenthesesForGroovy)
     }
 
-    resolveExternalDependenciesTask = tasks.register("resolveExternalDependencies")
+    resolveExternalDependenciesTask = tasks.register("resolveExternalDependencies") { t ->
+      t.group = TASK_GROUP_DEP
+      t.description = "Resolves external dependencies for compile and runtime classpaths."
+    }
 
     computeResolvedDependenciesTask =
       tasks.register("computeResolvedDependencies", ComputeResolvedDependenciesTask::class.java) { t ->

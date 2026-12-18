@@ -18,10 +18,15 @@ import static com.autonomousapps.kit.gradle.Dependency.testImplementation
 
 final class FieldSpottrProject extends AbstractKmpProject {
 
+  private final List<Plugin> rootPlugins = plugins.androidKmpRootPlugins +
+    plugins.composeNoApply +
+    plugins.kotlinComposeNoApply +
+    plugins.kotlinSerializationNoApply
+
   final GradleProject gradleProject
 
-  FieldSpottrProject() {
-    super('2.4.21')
+  FieldSpottrProject(agpVersion) {
+    super('2.4.21', agpVersion)
     this.gradleProject = build()
   }
 
@@ -29,7 +34,7 @@ final class FieldSpottrProject extends AbstractKmpProject {
     return newGradleProjectBuilder(GradleProject.DslKind.KOTLIN)
       .withRootProject { r ->
         r.withBuildScript { bs ->
-          bs.plugins(plugins.dependencyAnalysis, plugins.kotlinMultiplatformNoApply, plugins.composeNoApply, plugins.kotlinComposeNoApply, plugins.kotlinSerializationNoApply)
+          bs.plugins(rootPlugins)
           bs.withKotlin(
             '''\
             dependencyAnalysis {
@@ -40,9 +45,8 @@ final class FieldSpottrProject extends AbstractKmpProject {
           )
         }
       }
-
       .withSubproject('generator') { generator ->
-        generator.sources = generatorSources() // TODO
+        generator.sources = generatorSources()
         generator.withBuildScript { bs ->
           bs.plugins(kotlin + Plugin.application + plugins.kotlinSerializationNoVersion)
           bs.dependencies(
@@ -60,7 +64,6 @@ final class FieldSpottrProject extends AbstractKmpProject {
           )
         }
       }
-
       .withSubproject('models') { models ->
         models.sources = modelSources()
         models.withBuildScript { bs ->
@@ -81,7 +84,123 @@ final class FieldSpottrProject extends AbstractKmpProject {
           }
         }
       }
+      .withSubproject('shared') { shared ->
+        shared.sources = sharedSources()
+        shared.withBuildScript { bs ->
+          // TODO the real script also has sqldelight, aboutLicenses, buildConfig, and metro (& two convention plugins)
+          bs.plugins(androidKmpLibrary + plugins.composeNoVersion + plugins.kotlinComposeNoVersion + plugins.kotlinSerializationNoVersion)
+          bs.kotlinKmp { k ->
+            k.android { a ->
+              a.namespace = 'dev.zacsweers.fieldspottr.shared'
+              a.compileSdk(37) { sdk ->
+                sdk.minorApiLevel = 1
+              }
+              a.minSdk = 24
+              a.androidResources {it.enable = true}
+              a.withHostTest {it.includeAndroidResources = true}
+            }
+            k.jvm { j -> j.mainRun { it.mainClass = 'dev.zacsweers.fieldspottr.MainKt' } }
+            k.iosArm64()
+            k.iosSimulatorArm64()
 
+            k.sourceSets { sourceSets ->
+              sourceSets.commonMain { commonMain ->
+                commonMain.dependencies(
+                  //api(':data-core'),
+                  api('com.mohamedrejeb.calf:calf-ui:0.14.0'),
+                  api('com.slack.circuit:circuitx-adaptive:0.40.0'),
+                  //implementation(project.dependencies.platform(libs.kotlin.bom)),
+                  implementation(':models'),
+                  implementation('org.jetbrains.compose.components:components-resources:1.13.0'),
+                  implementation('androidx.compose.runtime:runtime-retain:1.13.1'),
+                  implementation('com.slack.circuit:circuit-foundation:0.40.0'),
+                  implementation('com.slack.circuit:circuit-overlay:0.40.0'),
+                  implementation('com.slack.circuit:circuit-serialization:0.40.0'),
+                  implementation('com.slack.circuit:circuitx-overlays:0.40.0'),
+                  implementation('com.slack.circuit:circuitx-gesture-navigation:0.40.0'),
+                  implementation('androidx.datastore:datastore-preferences-core:1.3.0'),
+                  implementation('com.squareup.okio:okio:3.18.2'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-datetime:0.8.0-0.6.x-compat'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0'),
+//                  implementation(libs.sqldelight.async),
+//                  implementation(libs.sqldelight.coroutines),
+                  implementation('org.jetbrains.compose.material3:material3:1.13.0'),
+                  implementation('org.jetbrains.androidx.window:window-core:1.5.1'),
+                  implementation('org.jetbrains.compose.material:material-icons-core:1.7.3'),
+                  implementation('io.ktor:ktor-client-core:3.6.2'),
+//                  implementation(libs.aboutLicenses),
+                  implementation('co.touchlab:kermit:2.2.1'),
+                )
+              }
+              sourceSets.commonTest { commonTest ->
+                commonTest.dependencies(
+//                  implementation(':data-core-testing'),
+                  implementation('kotlin("test")'),
+                  implementation('com.willowtreeapps.assertk:assertk:0.28.1'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0'),
+                  implementation('com.squareup.okio:okio-fakefilesystem:3.18.2'),
+                  implementation('app.cash.turbine:turbine:1.2.1'),
+                )
+              }
+              sourceSets.androidMain { androidMain ->
+                androidMain.dependencies(
+//                  implementation(project.dependencies.platform(libs.kotlin.bom)),
+                  implementation('androidx.appcompat:appcompat:1.8.0'),
+                  implementation('androidx.activity:activity-compose:1.13.0'),
+                  implementation('androidx.core:core-splashscreen:1.2.0'),
+                  implementation('androidx.work:work-runtime:2.12.0'),
+                  implementation('com.bugsnag:bugsnag-android:6.28.2'),
+                  implementation('org.jetbrains.compose.ui:ui-tooling:1.13.0'),
+                  implementation('org.jetbrains.compose.ui:ui-tooling-preview:1.13.0'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'),
+                  implementation('io.ktor:ktor-client-okhttp:3.6.2'),
+//                  implementation('app.cash.sqldelight:android-driver:2.4.1'),
+//                  implementation('com.google.maps.android:maps-compose10.0.0'),
+                )
+              }
+              sourceSets.named("androidHostTest", true) { androidHostTest ->
+                androidHostTest.dependencies(
+                  implementation('kotlin("test")'),
+                  implementation('com.willowtreeapps.assertk:assertk:0.28.1'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0'),
+                  implementation('androidx.work:work-testing:2.12.0'),
+                  implementation('org.robolectric:robolectric:4.18.1'),
+                )
+              }
+              sourceSets.jvmMain { jvmMain ->
+                jvmMain.dependencies(
+//                  implementation(project.dependencies.platform(libs.kotlin.bom)),
+//                  implementation('compose.desktop.currentOs'), // TODO: deprecated
+                  implementation('net.harawata:appdirs:1.5.0'),
+                  implementation('io.ktor:ktor-client-okhttp:3.6.2'),
+                  implementation('org.slf4j:slf4j-nop:2.0.20'),
+//                  implementation('app.cash.sqldelight:sqlite-driver:2.4.1'),
+                )
+              }
+              sourceSets.jvmTest { jvmTest ->
+                jvmTest.dependencies(
+                  implementation('kotlin("test")'),
+                  implementation('com.willowtreeapps.assertk:assertk:0.28.1'),
+                  implementation('org.jetbrains.compose.ui:ui-test:1.13.0'),
+                  implementation('org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0'),
+                  implementation('io.ktor:ktor-client-mock:3.6.2'),
+                  implementation('com.squareup.okio:okio-fakefilesystem:3.18.2'),
+//                  implementation('app.cash.sqldelight:sqlite-driver:2.4.1'),
+                )
+              }
+              sourceSets.nativeMain { nativeMain ->
+//                nativeMain.dependencies(implementation('app.cash.sqldelight:native-driver:2.4.1'))
+              }
+              sourceSets.iosMain { iosMain ->
+                iosMain.dependencies(implementation('io.ktor:ktor-client-darwin:3.6.2'))
+              }
+            }
+          }
+        }
+      }
       .write()
   }
 
@@ -271,6 +390,41 @@ final class FieldSpottrProject extends AbstractKmpProject {
     ]
   }
 
+  /**
+   * Source sets:
+   * 1. androidHostTest
+   * 2. androidMain
+   * 3. commonMain
+   * 4. commonTest
+   * 5. iosMain
+   * 6. jvmMain
+   * 7. jvmTest
+   * 8. nativeMain
+   */
+  private static List<Source> sharedSources() {
+    return [
+      Source.kotlin(
+        '''
+          package dev.zacsweers.fieldspottr.data.work
+          
+          import android.content.Context
+          import org.junit.runner.RunWith
+          import org.robolectric.RobolectricTestRunner
+          import org.robolectric.RuntimeEnvironment
+          import org.robolectric.annotation.Config
+          
+          @RunWith(RobolectricTestRunner::class)
+          @Config(sdk = [33])
+          class OutboxDrainWorkerTest {
+            private val context: Context = RuntimeEnvironment.getApplication()
+          }
+        '''
+      )
+        .withSourceSet('androidHostTest')
+        .build()
+    ]
+  }
+
   /*
    * buildHealth
    */
@@ -287,6 +441,7 @@ final class FieldSpottrProject extends AbstractKmpProject {
   final Set<ProjectAdvice> expectedBuildHealth = [
     projectAdviceForDependencies(':generator', generatorAdvice),
     emptyProjectAdviceFor(':models'),
+    emptyProjectAdviceFor(':shared'),
   ]
 
   /*

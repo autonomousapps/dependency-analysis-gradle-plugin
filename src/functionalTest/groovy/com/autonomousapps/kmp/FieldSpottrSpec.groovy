@@ -10,9 +10,9 @@ import static com.google.common.truth.Truth.assertThat
 final class FieldSpottrSpec extends AbstractKmpSpec {
 
   // TODO: update names
-  def "can analyze the fieldspottr project (#gradleVersion)"() {
+  def "can analyze the fieldspottr project (#gradleVersion AGP #agpVersion)"() {
     given:
-    def project = new FieldSpottrProject()
+    def project = new FieldSpottrProject(agpVersion)
     gradleProject = project.gradleProject
 
     when: 'buildHealth'
@@ -29,6 +29,6 @@ final class FieldSpottrSpec extends AbstractKmpSpec {
 //    assertThat(project.actualBuildscriptContent()).isEqualTo(project.expectedBuildScriptContent())
 
     where:
-    gradleVersion << gradleVersions()
+    [gradleVersion, agpVersion] << gradleAgpMatrix()
   }
 }

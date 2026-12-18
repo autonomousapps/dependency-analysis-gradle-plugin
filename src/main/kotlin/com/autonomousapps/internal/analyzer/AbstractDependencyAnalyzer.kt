@@ -36,7 +36,9 @@ internal abstract class AbstractDependencyAnalyzer(
     )
   }
 
-  final override fun registerArtifactsReportForRuntimeTask(): TaskProvider<ArtifactsReportTask> {
+  final override fun registerArtifactsReportForRuntimeTask(): TaskProvider<ArtifactsReportTask>? {
+    if (runtimeConfigurationName == "n/a") return null
+
     return registerArtifactsReportTaskFor(
       "artifactsReportRuntime$taskNameSuffix",
       runtimeConfigurationName,
@@ -121,12 +123,12 @@ internal abstract class AbstractDependencyAnalyzer(
 
   final override fun registerDominatorTreeTasks(
     artifactsReportCompile: TaskProvider<ArtifactsReportTask>,
-    artifactsReportRuntime: TaskProvider<ArtifactsReportTask>,
+    artifactsReportRuntime: TaskProvider<ArtifactsReportTask>?,
     graphViewCompileTask: TaskProvider<GraphViewTask>,
     graphViewRuntimeTask: TaskProvider<GraphViewTask>?,
   ) {
     val computeDominatorCompile = registerComputeDominatorTreeForCompileTask(artifactsReportCompile, graphViewCompileTask)
-    val computeDominatorRuntime = if (graphViewRuntimeTask != null) {
+    val computeDominatorRuntime = if (graphViewRuntimeTask != null && artifactsReportRuntime != null) {
       registerComputeDominatorTreeForRuntimeTask(artifactsReportRuntime, graphViewRuntimeTask)
     } else {
       null
@@ -281,9 +283,12 @@ internal abstract class AbstractDependencyAnalyzer(
         t.compileClasspath.set(
           project.configurations.named(compileConfigurationName).flatMap { it.incoming.resolutionResult.rootComponent }
         )
-        t.runtimeClasspath.set(
-          project.configurations.named(runtimeConfigurationName).flatMap { it.incoming.resolutionResult.rootComponent }
-        )
+        // TODO this can be "n/a". Split 'GenerateProjectGraphTask' into compile and runtime tasks
+        if (runtimeConfigurationName != "n/a") {
+          t.runtimeClasspath.set(
+            project.configurations.named(runtimeConfigurationName).flatMap { it.incoming.resolutionResult.rootComponent }
+          )
+        }
         t.output.set(outputPaths.projectGraphDir)
       }
 
@@ -304,13 +309,6 @@ internal abstract class AbstractDependencyAnalyzer(
 
   final override fun registerGraphViewCompileTask(findDeclarationsTask: TaskProvider<FindDeclarationsTask>): TaskProvider<GraphViewTask> {
     return project.tasks.register("graphViewCompile$taskNameSuffix", GraphViewTask::class.java) { t ->
-      // TODO: cleanup
-//      val runtime = if (runtimeConfigurationName != "n/a") {
-//        project.configurations.named(runtimeConfigurationName)
-//      } else {
-//        null
-//      }
-
       t.configureTask(project.configurations.named(compileConfigurationName), attributeValueJar)
       t.buildPath.set(project.buildPath(compileConfigurationName))
       t.projectPath.set(project.path)
@@ -320,8 +318,6 @@ internal abstract class AbstractDependencyAnalyzer(
       t.output.set(outputPaths.compileGraphPath)
       t.outputDot.set(outputPaths.compileGraphDotPath)
       t.outputNodes.set(outputPaths.compileNodesPath)
-//      t.outputRuntime.set(outputPaths.runtimeGraphPath)
-//      t.outputRuntimeDot.set(outputPaths.runtimeGraphDotPath)
     }
   }
 
@@ -343,14 +339,28 @@ internal abstract class AbstractDependencyAnalyzer(
     }
   }
 
-  final override fun registerResolveExternalDependenciesTask(): TaskProvider<ResolveExternalDependenciesTask> {
+  final override fun registerResolveExternalDependenciesCompileTask(): TaskProvider<ResolveExternalDependenciesTask> {
     return project.tasks.register(
-      "resolveExternalDependencies$taskNameSuffix",
+      "resolveExternalDependenciesCompile$taskNameSuffix",
       ResolveExternalDependenciesTask::class.java,
     ) { t ->
       t.configureTask(
-        compileClasspath = project.configurations.named(compileConfigurationName),
-        runtimeClasspath = project.configurations.named(runtimeConfigurationName),
+        classpath = project.configurations.named(compileConfigurationName),
+        jarAttr = attributeValueJar,
+      )
+      t.output.set(outputPaths.externalDependenciesPath)
+    }
+  }
+
+  final override fun registerResolveExternalDependenciesRuntimeTask(): TaskProvider<ResolveExternalDependenciesTask>? {
+    if (runtimeConfigurationName == "n/a") return null
+
+    return project.tasks.register(
+      "resolveExternalDependenciesRuntime$taskNameSuffix",
+      ResolveExternalDependenciesTask::class.java,
+    ) { t ->
+      t.configureTask(
+        classpath = project.configurations.named(runtimeConfigurationName),
         jarAttr = attributeValueJar,
       )
       t.output.set(outputPaths.externalDependenciesPath)

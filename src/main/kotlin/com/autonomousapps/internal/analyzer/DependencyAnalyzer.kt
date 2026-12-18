@@ -65,7 +65,7 @@ internal interface DependencyAnalyzer {
   fun registerArtifactsReportForCompileTask(): TaskProvider<ArtifactsReportTask>
 
   /** Lists the dependencies declared for running the project, along with their physical artifacts (jars). */
-  fun registerArtifactsReportForRuntimeTask(): TaskProvider<ArtifactsReportTask>
+  fun registerArtifactsReportForRuntimeTask(): TaskProvider<ArtifactsReportTask>?
 
   fun registerByteCodeSourceExploderTask(): TaskProvider<ClassListExploderTask>
   fun registerCodeSourceExploderTask(): TaskProvider<out CodeSourceExploderTask>
@@ -114,7 +114,7 @@ internal interface DependencyAnalyzer {
    */
   fun registerDominatorTreeTasks(
     artifactsReportCompile: TaskProvider<ArtifactsReportTask>,
-    artifactsReportRuntime: TaskProvider<ArtifactsReportTask>,
+    artifactsReportRuntime: TaskProvider<ArtifactsReportTask>?,
     graphViewCompileTask: TaskProvider<GraphViewTask>,
     graphViewRuntimeTask: TaskProvider<GraphViewTask>?,
   )
@@ -176,10 +176,16 @@ internal interface DependencyAnalyzer {
   fun registerManifestComponentsExtractionTask(): TaskProvider<ManifestComponentsExtractionTask>? = null
 
   /**
-   * An optional utility task (not part of `buildHealth`). This resolves all external dependencies across compile and
-   * runtime configurations.
+   * An optional utility task (not part of `buildHealth`). This resolves all external dependencies across the compile
+   * classpath.
    */
-  fun registerResolveExternalDependenciesTask(): TaskProvider<ResolveExternalDependenciesTask>
+  fun registerResolveExternalDependenciesCompileTask(): TaskProvider<ResolveExternalDependenciesTask>
+
+  /**
+   * An optional utility task (not part of `buildHealth`). This resolves all external dependencies across the runtime
+   * classpath. May be null.
+   */
+  fun registerResolveExternalDependenciesRuntimeTask(): TaskProvider<ResolveExternalDependenciesTask>?
 
   /** Re-synthesize dependencies from analysis. */
   fun registerSynthesizeDependenciesTask(
