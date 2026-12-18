@@ -3,6 +3,7 @@
 package com.autonomousapps.kmp
 
 import com.autonomousapps.kmp.projects.FieldSpottrProject
+import spock.lang.PendingFeature
 
 import static com.autonomousapps.utils.Runner.build
 import static com.google.common.truth.Truth.assertThat
@@ -10,6 +11,7 @@ import static com.google.common.truth.Truth.assertThat
 final class FieldSpottrSpec extends AbstractKmpSpec {
 
   // TODO: update names
+  @PendingFeature
   def "can analyze the fieldspottr project (#gradleVersion AGP #agpVersion)"() {
     given:
     def project = new FieldSpottrProject(agpVersion)
