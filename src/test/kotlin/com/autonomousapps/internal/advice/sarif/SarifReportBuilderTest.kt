@@ -40,6 +40,10 @@ internal class SarifReportBuilderTest {
     val json = report.toJson()
     assertThat(json).contains("\"version\":\"2.1.0\"")
     assertThat(json).contains("\"\$schema\"")
+    assertThat(json).contains("\"rules\"")
+    SarifRules.all.forEach { rule ->
+      assertThat(json).contains("\"id\":\"${rule.id}\"")
+    }
     val parsed = json.fromJson<SarifReport>()
     assertThat(parsed.runs.single().results).isEmpty()
   }

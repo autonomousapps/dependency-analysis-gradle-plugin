@@ -40,6 +40,8 @@ final class SarifReportSpec extends AbstractJvmSpec {
     def sarif = sarifFile.asFile.text
     assertThat(sarif).contains('"version": "2.1.0"')
     assertThat(sarif).contains('"name": "dependency-analysis-gradle-plugin"')
+    assertThat(sarif).contains('"rules":')
+    assertThat(sarif).contains('"id": "DAGP-UnusedDependency"')
     assertThat(sarif).contains('"ruleId": "DAGP-UnusedDependency"')
     assertThat(sarif).contains('"adviceType": "unused"')
     assertThat(sarif).contains('"projectPath": ":lib"')
@@ -63,6 +65,8 @@ final class SarifReportSpec extends AbstractJvmSpec {
     def sarifFile = gradleProject.singleArtifact(':lib', OutputPathsKt.getProjectHealthSarifPath())
     def sarif = sarifFile.asFile.text
     assertThat(sarif).contains('"version": "2.1.0"')
+    assertThat(sarif).contains('"rules":')
+    assertThat(sarif).contains('"id": "DAGP-UnusedDependency"')
     assertThat(sarif).contains('"ruleId": "DAGP-UnusedDependency"')
     assertThat(sarif).contains('"level": "error"')
     assertThat(sarif).contains('"fromConfiguration": "implementation"')
