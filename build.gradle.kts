@@ -72,6 +72,7 @@ buildConfig {
 
   buildConfigField("String", "GRADLE_MIN_VERSION", libs.versions.gradle.version.min.map { "\"$it\"" })
   buildConfigField("String", "GRADLE_MAX_VERSION", libs.versions.gradle.version.max.map { "\"$it\"" })
+  buildConfigField("String", "PLUGIN_VERSION", provider { "\"$version\"" })
   // The kotlin-metadata-jvm version supplied to classloader-isolated workers (see issue 1671). Not bundled in the jar.
   buildConfigField("String", "KOTLIN_METADATA_VERSION", libs.versions.kotlinMetadataRuntime.map { "\"$it\"" })
 }

@@ -18,6 +18,7 @@ import com.autonomousapps.internal.KotlinMetadataClasspath
 import com.autonomousapps.internal.NoVariantOutputPaths
 import com.autonomousapps.internal.UsagesExclusions
 import com.autonomousapps.internal.advice.DslKind
+import com.autonomousapps.internal.advice.sarif.buildFileUriRelativeTo
 import com.autonomousapps.internal.analyzer.*
 import com.autonomousapps.internal.android.AgpVersion
 import com.autonomousapps.internal.android.ProductFlavor
@@ -1184,10 +1185,35 @@ internal class ProjectPlugin(private val project: Project) {
         t.output.set(paths.consoleReportPath)
       }
 
+    val generateProjectHealthSarif =
+      tasks.register("generateProjectHealthSarif", GenerateProjectHealthSarifTask::class.java) { t ->
+        t.projectAdvice.set(filterAdviceTask.flatMap { it.output })
+        t.projectPath.set(theProjectPath)
+        t.buildFileUri.set(project.buildFileUriRelativeTo(rootDir))
+        with(dagpExtension.issueHandler) {
+          t.anyBehavior.addAll(anyIssueFor(theProjectPath))
+          t.unusedDependenciesBehavior.addAll(unusedDependenciesIssueFor(theProjectPath))
+          t.usedTransitiveDependenciesBehavior.addAll(usedTransitiveDependenciesIssueFor(theProjectPath))
+          t.incorrectConfigurationBehavior.addAll(incorrectConfigurationIssueFor(theProjectPath))
+          t.compileOnlyBehavior.addAll(compileOnlyIssueFor(theProjectPath))
+          t.runtimeOnlyBehavior.addAll(runtimeOnlyIssueFor(theProjectPath))
+          t.unusedProcsBehavior.addAll(unusedAnnotationProcessorsIssueFor(theProjectPath))
+          t.duplicateClassWarningsBehavior.addAll(onDuplicateClassWarnings(theProjectPath))
+          t.redundantPluginsBehavior.set(redundantPluginsIssueFor(theProjectPath))
+          t.moduleStructureBehavior.set(moduleStructureIssueFor(theProjectPath))
+        }
+        t.output.set(paths.sarifReportPath)
+      }
+
     tasks.register("projectHealth", ProjectHealthTask::class.java) { t ->
       t.buildFilePath.set(project.buildFile.path)
       t.projectAdvice.set(filterAdviceTask.flatMap { it.output })
       t.consoleReport.set(generateProjectHealthReport.flatMap { it.output })
+      t.dependsOn(
+        dagpExtension.reportingHandler.sarif.map { enabled ->
+          if (enabled) generateProjectHealthSarif else emptyList<Any>()
+        }
+      )
     }
 
     reasonTask = tasks.register("reason", ReasonTask::class.java) { t ->

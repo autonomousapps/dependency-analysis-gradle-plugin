@@ -10,6 +10,8 @@ import com.autonomousapps.artifacts.Publisher.Companion.interProjectPublisher
 import com.autonomousapps.artifacts.Resolver.Companion.interProjectResolver
 import com.autonomousapps.internal.RootOutputPaths
 import com.autonomousapps.internal.advice.DslKind
+import com.autonomousapps.internal.advice.sarif.buildFileUriRelativeTo
+import com.autonomousapps.internal.advice.sarif.sarifSeverityJson
 import com.autonomousapps.internal.artifacts.DagpArtifacts
 import com.autonomousapps.internal.artifactsFor
 import com.autonomousapps.internal.utils.log
@@ -134,12 +136,34 @@ internal class RootPlugin(private val project: Project) {
       t.outputFail.set(paths.shouldFailPath)
     }
 
+    val generateBuildHealthSarifTask =
+      tasks.register("generateBuildHealthSarif", GenerateBuildHealthSarifTask::class.java) { t ->
+        t.projectHealthReports.setFrom(adviceResolver.internal.map { it.artifactsFor("json").artifactFiles })
+        t.buildFileUris.set(provider {
+          allprojects.associate { p ->
+            p.path to p.buildFileUriRelativeTo(rootDir)
+          }
+        })
+        t.severityByProject.set(provider {
+          allprojects.associate { p ->
+            p.path to dagpExtension.issueHandler.sarifSeverityJson(p.path)
+          }
+        })
+        t.output.set(paths.sarifReportPath)
+      }
+
     tasks.register("buildHealth", BuildHealthTask::class.java) { t ->
       t.shouldFail.set(generateBuildHealthTask.flatMap { it.outputFail })
       t.buildHealth.set(generateBuildHealthTask.flatMap { it.output })
       t.consoleReport.set(generateBuildHealthTask.flatMap { it.consoleOutput })
       t.printBuildHealth.set(dagpExtension.reportingHandler.printBuildHealth.orElse(printBuildHealth()))
       t.postscript.set(dagpExtension.reportingHandler.postscript)
+      // Opt-in: default builds keep the existing text/JSON outputs only.
+      t.dependsOn(
+        dagpExtension.reportingHandler.sarif.map { enabled ->
+          if (enabled) generateBuildHealthSarifTask else emptyList<Any>()
+        }
+      )
     }
 
     val generatePublicTypeUsages =

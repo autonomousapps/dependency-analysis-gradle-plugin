@@ -102,6 +102,7 @@ internal class NoVariantOutputPaths(private val project: Project) {
   val annotationProcessorUsagesPath = file("$ROOT_DIR/usages-annotation-processors.json")
   val filteredAdvicePath = file("$ROOT_DIR/final-advice.json")
   val consoleReportPath = file("$ROOT_DIR/project-health-report.txt")
+  val sarifReportPath = file("$ROOT_DIR/project-health-report.sarif.json")
   val projectMetadataPath = file("$ROOT_DIR/project-metadata.json")
 }
 
@@ -117,6 +118,7 @@ internal class RootOutputPaths(private val project: Project) {
   val duplicateDependenciesConsolePath = file("$ROOT_DIR/duplicate-dependencies-report.txt")
   val buildHealthPath = file("$ROOT_DIR/build-health-report.json")
   val consoleReportPath = file("$ROOT_DIR/build-health-report.txt")
+  val sarifReportPath = file("$ROOT_DIR/build-health-report.sarif.json")
   val allLibsVersionsTomlPath = file("$ROOT_DIR/allLibs.versions.toml")
   val shouldFailPath = file("$ROOT_DIR/should-fail.txt")
 
@@ -141,6 +143,8 @@ internal class RedundantSubPluginOutputPaths(private val project: Project) {
 public fun getAdvicePathV2(): String = "$ROOT_DIR/final-advice.json"
 public fun getAggregateAdvicePathV2(): String = "$ROOT_DIR/final-advice.json"
 public fun getFinalAdvicePathV2(): String = "$ROOT_DIR/build-health-report.json"
+public fun getBuildHealthSarifPath(): String = "$ROOT_DIR/build-health-report.sarif.json"
+public fun getProjectHealthSarifPath(): String = "$ROOT_DIR/project-health-report.sarif.json"
 public fun getExplodedJarsPathV2(variantName: String): String = "$ROOT_DIR/$variantName/intermediates/exploded-jars.json.gz"
 public fun getDuplicateDependenciesReport(): String = "$ROOT_DIR/duplicate-dependencies-report.json"
 public fun getDuplicateDependenciesConsoleReport(): String = "$ROOT_DIR/duplicate-dependencies-report.txt"

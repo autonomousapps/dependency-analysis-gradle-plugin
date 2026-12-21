@@ -205,6 +205,7 @@ package com.autonomousapps.extension {
     method public final void onlyOnFailure(boolean onlyOnFailure);
     method public final void postscript(String postscript);
     method public final void printBuildHealth(boolean printBuildHealth);
+    method public final void sarif(boolean sarif);
   }
 
   public static interface ReportingHandler.Config {

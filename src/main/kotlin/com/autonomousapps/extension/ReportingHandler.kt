@@ -18,6 +18,8 @@ import javax.inject.Inject
  *     postscript(/* Some text to help out end users who may not be build engineers. */)
  *
  *     printBuildHealth(false) // when true, prints buildHealth report to console
+ *
+ *     sarif(true) // when true, also writes SARIF v2.1.0 reports (opt-in)
  *   }
  * }
  * ```
@@ -30,6 +32,9 @@ public abstract class ReportingHandler @Inject constructor(private val objects: 
   // nb: this intentionally does not have a convention set. If the user does not supply a value, we then check the
   // value of the Gradle property, which itself supplies a default value.
   internal val printBuildHealth: Property<Boolean> = objects.property(Boolean::class.java)
+
+  /** When true, `buildHealth` and `projectHealth` also emit SARIF v2.1.0 reports. Default is false. */
+  internal val sarif: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
 
   /**
    * Whether to always include the postscript, or only when the report includes failure-level issues.
@@ -55,6 +60,17 @@ public abstract class ReportingHandler @Inject constructor(private val objects: 
   public fun printBuildHealth(printBuildHealth: Boolean) {
     this.printBuildHealth.set(printBuildHealth)
     this.printBuildHealth.disallowChanges()
+  }
+
+  /**
+   * Whether `buildHealth` and `projectHealth` should also emit SARIF v2.1.0 reports under
+   * `build/reports/dependency-analysis/`. Disabled by default so existing text and JSON outputs stay unchanged.
+   *
+   * The dedicated tasks `generateBuildHealthSarif` and `generateProjectHealthSarif` can also be invoked directly.
+   */
+  public fun sarif(sarif: Boolean) {
+    this.sarif.set(sarif)
+    this.sarif.disallowChanges()
   }
 
   internal fun config(): Config {
