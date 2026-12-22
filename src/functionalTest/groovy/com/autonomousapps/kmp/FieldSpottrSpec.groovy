@@ -10,7 +10,7 @@ import static com.google.common.truth.Truth.assertThat
 
 final class FieldSpottrSpec extends AbstractKmpSpec {
 
-  def "can analyze the complex project (#gradleVersion AGP #agpVersion)"() {
+  def "can analyze complex projects (#gradleVersion AGP #agpVersion)"() {
     given:
     def project = new FieldSpottrProject(agpVersion)
     gradleProject = project.gradleProject

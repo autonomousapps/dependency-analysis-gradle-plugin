@@ -9,7 +9,6 @@ import com.autonomousapps.internal.resolvedArtifactsFor
 import com.autonomousapps.internal.resolvedOpaqueComponentArtifacts
 import com.autonomousapps.internal.utils.project.buildPath
 import com.autonomousapps.model.DuplicateClass
-import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.services.InMemoryCache
 import com.autonomousapps.tasks.*
 import org.gradle.api.NamedDomainObjectProvider
@@ -38,11 +37,11 @@ internal abstract class AbstractDependencyAnalyzer(
   }
 
   final override fun registerArtifactsReportForRuntimeTask(): TaskProvider<ArtifactsReportTask>? {
-    if (runtimeConfigurationName == KmpSourceKind.NOT_AVAILABLE) return null
+    if (runtimeConfigurationName == null) return null
 
     return registerArtifactsReportTaskFor(
       "artifactsReportRuntime$taskNameSuffix",
-      runtimeConfigurationName,
+      runtimeConfigurationName!!,
       output = outputPaths.runtimeArtifactsPath,
       excludedIdentifiersOutput = outputPaths.excludedIdentifiersRuntimePath,
     )
@@ -178,7 +177,7 @@ internal abstract class AbstractDependencyAnalyzer(
       "computeDominatorTreeRuntime$taskNameSuffix",
       ComputeDominatorTreeTask::class.java
     ) { t ->
-      t.buildPath.set(project.buildPath(runtimeConfigurationName))
+      t.buildPath.set(project.buildPath(runtimeConfigurationName!!))
       t.projectPath.set(project.path)
       t.physicalArtifacts.set(artifactsReportTask.flatMap { it.output })
       t.graphView.set(graphViewTask.flatMap { it.output })
@@ -204,12 +203,12 @@ internal abstract class AbstractDependencyAnalyzer(
   final override fun registerDiscoverClasspathDuplicationForRuntimeTask(
     synthesizeProjectViewTask: TaskProvider<SynthesizeProjectViewTask>,
   ): TaskProvider<DiscoverClasspathDuplicationTask>? {
-    if (runtimeConfigurationName == KmpSourceKind.NOT_AVAILABLE) return null
+    if (runtimeConfigurationName == null) return null
 
     return registerDiscoverClasspathDuplicationTask(
       "discoverDuplicationForRuntime$taskNameSuffix",
       DuplicateClass.RUNTIME_CLASSPATH_NAME,
-      runtimeConfigurationName,
+      runtimeConfigurationName!!,
       synthesizeProjectViewTask,
       outputPaths.duplicateCompileRuntimePath,
     )
@@ -285,12 +284,8 @@ internal abstract class AbstractDependencyAnalyzer(
           project.configurations.named(compileConfigurationName).flatMap { it.incoming.resolutionResult.rootComponent }
         )
         // TODO this can be "n/a". Split 'GenerateProjectGraphTask' into compile and runtime tasks
-        if (runtimeConfigurationName != KmpSourceKind.NOT_AVAILABLE) {
-          t.runtimeClasspath.set(
-            project.configurations
-              .named(runtimeConfigurationName)
-              .flatMap { it.incoming.resolutionResult.rootComponent }
-          )
+        runtimeConfigurationName?.let { r ->
+          t.runtimeClasspath.set(project.configurations.named(r).flatMap { it.incoming.resolutionResult.rootComponent })
         }
         t.output.set(outputPaths.projectGraphDir)
       }
@@ -327,11 +322,11 @@ internal abstract class AbstractDependencyAnalyzer(
   final override fun registerGraphViewRuntimeTask(
     findDeclarationsTask: TaskProvider<FindDeclarationsTask>,
   ): TaskProvider<GraphViewTask>? {
-    if (runtimeConfigurationName == KmpSourceKind.NOT_AVAILABLE) return null
+    if (runtimeConfigurationName == null) return null
 
     return project.tasks.register("graphViewRuntime$taskNameSuffix", GraphViewTask::class.java) { t ->
-      t.configureTask(project.configurations.named(runtimeConfigurationName), attributeValueJar)
-      t.buildPath.set(project.buildPath(runtimeConfigurationName))
+      t.configureTask(project.configurations.named(runtimeConfigurationName!!), attributeValueJar)
+      t.buildPath.set(project.buildPath(runtimeConfigurationName!!))
       t.projectPath.set(project.path)
       t.sourceKind.set(sourceKind)
       t.declarations.set(findDeclarationsTask.flatMap { it.output })
@@ -356,14 +351,14 @@ internal abstract class AbstractDependencyAnalyzer(
   }
 
   final override fun registerResolveExternalDependenciesRuntimeTask(): TaskProvider<ResolveExternalDependenciesTask>? {
-    if (runtimeConfigurationName == KmpSourceKind.NOT_AVAILABLE) return null
+    if (runtimeConfigurationName == null) return null
 
     return project.tasks.register(
       "resolveExternalDependenciesRuntime$taskNameSuffix",
       ResolveExternalDependenciesTask::class.java,
     ) { t ->
       t.configureTask(
-        classpath = project.configurations.named(runtimeConfigurationName),
+        classpath = project.configurations.named(runtimeConfigurationName!!),
         jarAttr = attributeValueJar,
       )
       t.output.set(outputPaths.externalDependenciesRuntimePath)
