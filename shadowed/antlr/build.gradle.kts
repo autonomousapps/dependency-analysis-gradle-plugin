@@ -90,7 +90,8 @@ tasks.shadowJar {
   }
 }
 
-// TODO(tsr): this is broken. It's bundling the unshadowed sources.
+// TODO(tsr): this is broken. It's bundling the unshadowed sources. Is there even some out-of-the-box solution for
+//  bundling shadowed *sources*?
 tasks.sourcesJar {
   dependsOn(tasks.generateGrammarSource)
   duplicatesStrategy = DuplicatesStrategy.EXCLUDE
