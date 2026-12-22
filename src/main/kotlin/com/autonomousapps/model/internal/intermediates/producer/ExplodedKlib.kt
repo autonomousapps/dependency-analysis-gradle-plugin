@@ -29,7 +29,6 @@ internal data class ExplodedKlib(
       .compare(this, other)
   }
 
-  // TODO(tsr): check that all `toCapabilities()` functions return sorted lists.
   override fun toCapabilities(): List<Capability> {
     return listOf(KlibCapability.newInstance(uniqueName, platformTargets, symbols))
   }
