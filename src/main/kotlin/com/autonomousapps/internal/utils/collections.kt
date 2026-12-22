@@ -327,6 +327,12 @@ internal fun <K, V> MutableMap<K, MutableSet<V>>.merge(k: K, v: V): MutableSet<V
   }
 }
 
+internal fun <K, V : Comparable<V>> MutableMap<K, SortedSet<V>>.merge(k: K, v: V): MutableSet<V>? {
+  return merge(k, sortedSetOf(v)) { acc, inc ->
+    acc.apply { addAll(inc) }
+  }
+}
+
 /**
  * Returns a list of values built from the elements of `this` collection, the [second] collection, and the [third]
  * collection with the same index using the provided [transform] function applied to each trio of elements. The returned

@@ -90,10 +90,7 @@ public abstract class GeneratePublicTypeUsageTask @Inject constructor(
         val accessingProjectPath = report.projectPath
         // only projectDependencies could be accessors of public classes in this build
         report.projectDependencies.entries.forEach { (owningProjectPath, classNames) ->
-          val accessor = Accessor(accessingProjectPath, classNames)
-          accessorMap.merge(owningProjectPath, sortedSetOf(accessor)) { acc, inc ->
-            acc.apply { addAll(inc) }
-          }
+          accessorMap.merge(owningProjectPath, Accessor(accessingProjectPath, classNames))
         }
       }
 
@@ -115,9 +112,7 @@ public abstract class GeneratePublicTypeUsageTask @Inject constructor(
           builder.accessedClasses.addAll(accessedClasses)
 
           accessedClasses.forEach { accessedClass ->
-            builder.accesses.merge(accessedClass, sortedSetOf(accessingProject)) { acc, inc ->
-              acc.apply { addAll(inc) }
-            }
+            builder.accesses.merge(accessedClass, accessingProject)
           }
         }
 

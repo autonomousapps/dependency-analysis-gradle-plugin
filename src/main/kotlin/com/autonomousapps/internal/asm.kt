@@ -443,9 +443,7 @@ private class MethodAnalyzer(
       name = name,
       descriptor = descriptor,
     )
-    binaryClasses.merge(owner, sortedSetOf(field)) { acc, inc ->
-      acc.apply { addAll(inc) }
-    }
+    binaryClasses.merge(owner, field)
 
     addClass("L$owner;", ClassRef.Kind.NOT_ANNOTATION)
     addClass(descriptor, ClassRef.Kind.NOT_ANNOTATION)
@@ -471,9 +469,7 @@ private class MethodAnalyzer(
       name = name,
       descriptor = descriptor,
     )
-    binaryClasses.merge(owner, sortedSetOf(method)) { acc, inc ->
-      acc.apply { addAll(inc) }
-    }
+    binaryClasses.merge(owner, method)
   }
 
   override fun visitInvokeDynamicInsn(
@@ -497,9 +493,7 @@ private class MethodAnalyzer(
           name = arg.name,
           descriptor = arg.desc,
         )
-        binaryClasses.merge(arg.owner, sortedSetOf(method)) { acc, inc ->
-          acc.apply { addAll(inc) }
-        }
+        binaryClasses.merge(arg.owner, method)
       }
     }
   }

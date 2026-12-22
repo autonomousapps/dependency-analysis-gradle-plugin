@@ -11,6 +11,7 @@ import com.autonomousapps.model.internal.intermediates.producer.ExpensiveJar
 import com.autonomousapps.services.InMemoryCache
 import org.gradle.api.file.RegularFileProperty
 import java.io.File
+import java.util.SortedSet
 
 /**
  * Helper class that encapsulates the logic that wires the [ExplodeJarTask][com.autonomousapps.tasks.ExplodeJarTask]
@@ -94,7 +95,7 @@ internal class JarExploderConfigurer(
   }
 
   private fun Set<ExpensiveJar>.asBinaryClasses(): Map<Coordinates, Set<BinaryClass>> {
-    val map = sortedMapOf<Coordinates, MutableSet<BinaryClass>>()
+    val map = sortedMapOf<Coordinates, SortedSet<BinaryClass>>()
 
     // Account for the fact that multiple artifacts can currently have the same Coordinates. This happens when a
     // dependency has multiple artifacts, including some with classifiers. For example, `org.threeten:threetenbp:1.6.0`
@@ -102,7 +103,7 @@ internal class JarExploderConfigurer(
     // BinaryClasses.
     // https://github.com/autonomousapps/dependency-analysis-gradle-plugin/issues/1814
     forEach { jar ->
-      map.merge(jar.coordinates, jar.binaryClasses.toMutableSet()) { acc, inc ->
+      map.merge(jar.coordinates, jar.binaryClasses.toSortedSet()) { acc, inc ->
         acc.apply { addAll(inc) }
       }
     }

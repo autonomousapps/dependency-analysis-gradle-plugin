@@ -3,6 +3,7 @@
 package com.autonomousapps.model.internal.intermediates
 
 import com.autonomousapps.internal.utils.VersionNumber
+import com.autonomousapps.internal.utils.merge
 import com.autonomousapps.model.Advice
 import com.autonomousapps.model.Coordinates
 import com.autonomousapps.model.ModuleCoordinates
@@ -124,8 +125,6 @@ internal class UsageBuilder(
       }
     }
 
-    merge(trace.coordinates, mutableSetOf(usage)) { acc, inc ->
-      acc.apply { addAll(inc) }
-    }
+    merge(trace.coordinates, usage)
   }
 }
