@@ -103,6 +103,7 @@ package com.autonomousapps.extension {
 
   public abstract class DependenciesHandler {
     ctor @javax.inject.Inject public DependenciesHandler(org.gradle.api.model.ObjectFactory objects);
+    method @org.gradle.api.Incubating public final void autoBundleMavenGroups();
     method public final void bundle(String name, org.gradle.api.Action<com.autonomousapps.extension.BundleHandler> action);
     method public final void explicitSourceSets(java.lang.String... sourceSets);
     method @InaccessibleFromKotlin public final org.gradle.api.provider.MapProperty<java.lang.String,java.lang.String> getMap();
@@ -621,21 +622,21 @@ package com.autonomousapps.model.source {
   }
 
   @com.squareup.moshi.JsonClass(generateAdapter=false) @dev.zacsweers.moshix.sealed.annotations.TypeLabel(label="kmp") public final class KmpSourceKind extends com.autonomousapps.model.source.SourceKind implements java.io.Serializable {
-    ctor public KmpSourceKind(String name, String kind, String compileClasspathName, String runtimeClasspathName);
+    ctor public KmpSourceKind(String name, String kind, String compileClasspathName, String? runtimeClasspathName);
     method public int compareTo(com.autonomousapps.model.source.SourceKind other);
     method public String component1();
     method public String component2();
     method public String component3();
-    method public String component4();
-    method public com.autonomousapps.model.source.KmpSourceKind copy(optional String name, optional String kind, optional String compileClasspathName, optional String runtimeClasspathName);
+    method public String? component4();
+    method public com.autonomousapps.model.source.KmpSourceKind copy(optional String name, optional String kind, optional String compileClasspathName, optional String? runtimeClasspathName);
     method @InaccessibleFromKotlin public String getCompileClasspathName();
     method @InaccessibleFromKotlin public String getKind();
     method @InaccessibleFromKotlin public String getName();
-    method @InaccessibleFromKotlin public String getRuntimeClasspathName();
+    method @InaccessibleFromKotlin public String? getRuntimeClasspathName();
     property public String compileClasspathName;
     property public String kind;
     property public String name;
-    property public String runtimeClasspathName;
+    property public String? runtimeClasspathName;
     field public static final String ANDROID_MAIN_NAME = "androidMain";
     field public static final String COMMON_MAIN_NAME = "commonMain";
     field public static final String COMMON_TEST_NAME = "commonTest";
@@ -647,11 +648,11 @@ package com.autonomousapps.model.source {
     method @InaccessibleFromKotlin public abstract String getCompileClasspathName();
     method @InaccessibleFromKotlin public abstract String getKind();
     method @InaccessibleFromKotlin public abstract String getName();
-    method @InaccessibleFromKotlin public abstract String getRuntimeClasspathName();
+    method @InaccessibleFromKotlin public abstract String? getRuntimeClasspathName();
     property public abstract String compileClasspathName;
     property public abstract String kind;
     property public abstract String name;
-    property public abstract String runtimeClasspathName;
+    property public abstract String? runtimeClasspathName;
     field public static final String ANDROID_TEST_FIXTURES_KIND = "ANDROID_TEST_FIXTURES";
     field public static final String ANDROID_TEST_KIND = "ANDROID_TEST";
     field public static final String ANDROID_TEST_NAME = "androidTest";
