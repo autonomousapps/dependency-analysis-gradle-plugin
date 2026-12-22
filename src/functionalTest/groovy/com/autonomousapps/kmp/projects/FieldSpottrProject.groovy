@@ -775,7 +775,6 @@ final class FieldSpottrProject extends AbstractKmpProject {
     Advice.ofAdd(moduleCoordinates('com.bugsnag:bugsnag-android-core:6.28.2'), 'androidMainImplementation'),
     Advice.ofChange(moduleCoordinates('androidx.work:work-runtime:2.12.0'), 'androidMainImplementation', 'androidMainApi'),
     Advice.ofChange(moduleCoordinates('app.cash.sqldelight:android-driver:2.4.1'), 'androidMainImplementation', 'androidMainApi'),
-    // TODO(tsr): I don't think runtimeOnly is valid for klibs
     Advice.ofChange(moduleCoordinates('org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'), 'androidMainImplementation', 'androidMainRuntimeOnly'),
     Advice.ofChange(moduleCoordinates('org.slf4j:slf4j-nop:2.0.20'), 'jvmMainImplementation', 'jvmMainRuntimeOnly'),
 
