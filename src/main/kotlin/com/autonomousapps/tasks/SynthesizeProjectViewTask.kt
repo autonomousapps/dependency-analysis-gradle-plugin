@@ -8,13 +8,8 @@ import com.autonomousapps.model.GradleVariantIdentification
 import com.autonomousapps.model.IncludedBuildCoordinates
 import com.autonomousapps.model.ProjectCoordinates
 import com.autonomousapps.model.internal.*
+import com.autonomousapps.model.internal.intermediates.consumer.*
 import com.autonomousapps.model.internal.intermediates.producer.AnnotationProcessorDependency
-import com.autonomousapps.model.internal.intermediates.consumer.ExplodingAbi
-import com.autonomousapps.model.internal.intermediates.consumer.ExplodingBytecode
-import com.autonomousapps.model.internal.intermediates.consumer.ExplodingSourceCode
-import com.autonomousapps.model.internal.intermediates.consumer.LdcConstant
-import com.autonomousapps.model.internal.intermediates.consumer.LocalKlib
-import com.autonomousapps.model.internal.intermediates.consumer.MemberAccess
 import com.autonomousapps.model.internal.kmp.SourceGraph
 import com.autonomousapps.model.source.SourceKind
 import org.gradle.api.DefaultTask
@@ -216,7 +211,7 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
             // TODO(tsr): flatten into a single set? Do we need the map?
             // Merge the two maps
             bytecode.binaryClassAccesses.forEach { (className, memberAccesses) ->
-              binaryClassAccesses.merge(className, memberAccesses.toMutableSet()) { acc, inc ->
+              binaryClassAccesses.merge(className, memberAccesses.toSortedSet()) { acc, inc ->
                 acc.apply { addAll(inc) }
               }
             }
@@ -335,7 +330,7 @@ private class CodeSourceBuilder(val className: String) {
   val exposedClasses = sortedSetOf<String>()
   val imports = sortedSetOf<String>()
   val inferredConstants = sortedSetOf<LdcConstant>()
-  val binaryClassAccesses = mutableMapOf<String, MutableSet<MemberAccess>>()
+  val binaryClassAccesses = mutableMapOf<String, SortedSet<MemberAccess>>()
 
   fun concat(other: CodeSourceBuilder): CodeSourceBuilder {
     other.relativePath?.let { relativePath = it }

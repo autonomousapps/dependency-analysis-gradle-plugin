@@ -5,6 +5,7 @@ package com.autonomousapps.tasks
 import com.autonomousapps.internal.utils.bufferWriteJson
 import com.autonomousapps.internal.utils.fromJson
 import com.autonomousapps.internal.utils.getAndDelete
+import com.autonomousapps.internal.utils.merge
 import com.autonomousapps.model.ProjectTypeUsage
 import com.autonomousapps.model.internal.AggregateTypeUsageReport
 import org.gradle.api.DefaultTask
@@ -70,16 +71,12 @@ public abstract class AggregateTypeUsageTask @Inject constructor(
           unknownDependencies.addAll(report.unknownDependencies.keys)
           report.projectDependencies.forEach { (coords, classNamesMap) ->
             classNamesMap.keys.forEach { className ->
-              projectDependencies.merge(coords, sortedSetOf(className)) { acc, inc ->
-                acc.apply { addAll(inc) }
-              }
+              projectDependencies.merge(coords, className)
             }
           }
           report.libraryDependencies.forEach { (coords, classNamesMap) ->
             classNamesMap.keys.forEach { className ->
-              libraryDependencies.merge(coords, sortedSetOf(className)) { acc, inc ->
-                acc.apply { addAll(inc) }
-              }
+              libraryDependencies.merge(coords, className)
             }
           }
         }

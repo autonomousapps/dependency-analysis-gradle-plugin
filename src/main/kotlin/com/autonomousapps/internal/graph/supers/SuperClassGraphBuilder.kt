@@ -3,25 +3,24 @@
 package com.autonomousapps.internal.graph.supers
 
 import com.autonomousapps.internal.graph.newGraphBuilder
+import com.autonomousapps.internal.utils.merge
 import com.autonomousapps.model.Coordinates
 import com.autonomousapps.model.internal.ClassCapability
 import com.autonomousapps.model.internal.Dependency
 import com.autonomousapps.model.internal.intermediates.producer.BinaryClass
 import com.google.common.graph.Graph
+import java.util.SortedSet
 
 /** Builds a [`Graph<SuperNode>`][Graph]. */
-@Suppress("UnstableApiUsage")
 internal class SuperClassGraphBuilder {
   private val nodes = mutableMapOf<String, SuperNode>()
-  private val edges = mutableMapOf<String, MutableSet<String>>()
+  private val edges = mutableMapOf<String, SortedSet<String>>()
 
   private fun putEdge(from: SuperNode, to: SuperNode) {
     putNode(from)
     putNode(to)
 
-    edges.merge(from.className, mutableSetOf(to.className)) { acc, inc ->
-      acc.apply { addAll(inc) }
-    }
+    edges.merge(from.className, to.className)
   }
 
   private fun putNode(node: SuperNode) {

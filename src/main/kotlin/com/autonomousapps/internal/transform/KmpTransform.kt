@@ -17,6 +17,7 @@ import com.autonomousapps.model.internal.intermediates.Usage
 import com.autonomousapps.model.internal.kmp.SourceGraph
 import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.model.source.SourceKind
+import java.util.SortedSet
 
 internal class KmpTransform(
   private val kmpSourceGraph: SourceGraph,
@@ -171,7 +172,7 @@ internal class KmpTransform(
       { it.isRemove() || it.isRemoveCompileOnly() },
     )
 
-    val adviceByCoordinates = mutableMapOf<Coordinates, MutableSet<Advice>>()
+    val adviceByCoordinates = mutableMapOf<Coordinates, SortedSet<Advice>>()
 
     add.forEach { theAdd ->
       var removed = false

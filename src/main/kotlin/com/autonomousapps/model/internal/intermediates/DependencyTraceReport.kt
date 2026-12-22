@@ -179,18 +179,14 @@ internal data class DependencyTraceReport(
         dependencies[coordinates] = Trace(coordinates, Bucket.NONE)
       } else if (!isBinaryIncompatible(map, coordinates)) {
         // If we already set the reason to BinaryIncompatible, don't allow any other Reason
-        map.merge(coordinates, mutableSetOf(reason)) { acc, inc ->
-          acc.apply { addAll(inc) }
-        }
+        map.merge(coordinates, reason)
       }
     }
 
     private fun isBinaryIncompatible(
       map: MutableMap<Coordinates, MutableSet<Reason>>,
       coordinates: Coordinates,
-    ): Boolean {
-      return map[coordinates]?.filterIsInstance<Reason.BinaryIncompatible>()?.isNotEmpty() == true
-    }
+    ): Boolean = map[coordinates]?.filterIsInstance<Reason.BinaryIncompatible>()?.isNotEmpty() == true
 
     /**
      * This can return more than one report if we can't find a least common ancestor between two source sets. In that
