@@ -18,7 +18,6 @@ import dev.zacsweers.moshix.sealed.annotations.TypeLabel
 internal sealed class Reason(open val reason: String) {
 
   companion object {
-    // nb: this is different from KmpSourceKind.NOT_AVAILABLE
     protected const val NOT_AVAILABLE: String = "n/a"
   }
 

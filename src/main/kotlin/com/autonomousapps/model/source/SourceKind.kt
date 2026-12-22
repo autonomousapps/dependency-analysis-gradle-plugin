@@ -28,8 +28,8 @@ public sealed class SourceKind : Comparable<SourceKind>, Serializable {
   /** The name of the compile classpath configuration. */
   public abstract val compileClasspathName: String
 
-  /** The name of the runtime classpath configuration. */
-  public abstract val runtimeClasspathName: String
+  /** The name of the runtime classpath configuration. Will be null for KMP/native targets. */
+  public abstract val runtimeClasspathName: String?
 
   /** Typically just `this` However, in the case of [AndroidSourceKind], strips the variant (flavor/buildType) away. */
   internal abstract fun base(): SourceKind
@@ -276,7 +276,7 @@ public data class KmpSourceKind(
   override val name: String,
   override val kind: String,
   override val compileClasspathName: String,
-  override val runtimeClasspathName: String,
+  override val runtimeClasspathName: String?,
 ) : SourceKind(), Serializable {
 
   override fun base(): KmpSourceKind = this
@@ -287,7 +287,10 @@ public data class KmpSourceKind(
   /** Not relevant for KMP. */
   override fun isTestKind(): Boolean = false
 
-  override fun runtimeMatches(classpaths: Collection<String>): Boolean = runtimeClasspathName in classpaths
+  override fun runtimeMatches(classpaths: Collection<String>): Boolean {
+    return runtimeClasspathName != null && runtimeClasspathName in classpaths
+  }
+
   override fun sourceSetMatches(sourceSetName: String): Boolean = sourceSetName == name
 
   override fun compareTo(other: SourceKind): Int {
@@ -310,14 +313,12 @@ public data class KmpSourceKind(
     const val COMMON_TEST_NAME = "commonTest"
     const val JVM_MAIN_NAME = "jvmMain"
     const val JVM_TEST_NAME = "jvmTest"
-    const val NOT_AVAILABLE = "n/a"
 
     val JVM_MAIN = of(JVM_MAIN_NAME)
     val JVM_TEST = of(JVM_TEST_NAME)
 
     fun of(compilation: KotlinCompilation<*>): KmpSourceKind {
-      // TODO(tsr): try letting this be null
-      val runtimeClasspathName = compilation.runtimeDependencyConfigurationName ?: NOT_AVAILABLE
+      val runtimeClasspathName = compilation.runtimeDependencyConfigurationName
 
       return KmpSourceKind(
         name = compilation.defaultSourceSet.name,

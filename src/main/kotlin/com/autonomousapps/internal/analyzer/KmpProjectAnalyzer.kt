@@ -32,7 +32,7 @@ internal class KmpProjectAnalyzer(
   override val taskNameSuffix: String = variantName.capitalizeSafely()
 
   override val compileConfigurationName = compilation.compileDependencyConfigurationName
-  override val runtimeConfigurationName = compilation.runtimeDependencyConfigurationName ?: KmpSourceKind.NOT_AVAILABLE
+  override val runtimeConfigurationName = compilation.runtimeDependencyConfigurationName
   override val kaptConfigurationName = "kapt"
   override val annotationProcessorConfigurationName = "annotationProcessor"
 

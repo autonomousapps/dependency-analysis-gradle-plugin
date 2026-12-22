@@ -31,7 +31,7 @@ internal interface DependencyAnalyzer {
   val compileConfigurationName: String
 
   /** E.g., "runtimeClasspath", "debugRuntimeClasspath". */
-  val runtimeConfigurationName: String
+  val runtimeConfigurationName: String?
 
   /** E.g., "kaptDebug" */
   val kaptConfigurationName: String
