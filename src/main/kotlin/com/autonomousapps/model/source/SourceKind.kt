@@ -287,9 +287,8 @@ public data class KmpSourceKind(
   /** Not relevant for KMP. */
   override fun isTestKind(): Boolean = false
 
-  override fun runtimeMatches(classpaths: Collection<String>): Boolean {
-    return runtimeClasspathName != null && runtimeClasspathName in classpaths
-  }
+  /** Not relevant for KMP. */
+  override fun runtimeMatches(classpaths: Collection<String>): Boolean = true
 
   override fun sourceSetMatches(sourceSetName: String): Boolean = sourceSetName == name
 
