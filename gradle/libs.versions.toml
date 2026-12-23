@@ -5,6 +5,7 @@ agp = "8.10.0"
 agp-common = "32.4.1"
 antlr-base = "4.13.2"
 antlr-shadowed = "4.13.2.3"
+assertj = "3.27.7"
 asm-relocated = "9.10.1.0"
 buildconfig = "5.7.1"
 caffeine = "3.3.1"
@@ -53,6 +54,7 @@ agp = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 android-tools-common = { module = "com.android.tools:common", version.ref = "agp-common" }
 antlr-core = { module = "org.antlr:antlr4", version.ref = "antlr-base" }
 antlr-runtime = { module = "org.antlr:antlr4-runtime", version.ref = "antlr-base" }
+assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
 commons-io = { module = "commons-io:commons-io", version.ref = "commons-io" }
 dependencyAnalysisPlugin = { module = "com.autonomousapps:dependency-analysis-gradle-plugin", version.ref = "dagp" }

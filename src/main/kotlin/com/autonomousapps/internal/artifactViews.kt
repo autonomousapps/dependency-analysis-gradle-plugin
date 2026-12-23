@@ -44,7 +44,8 @@ private fun Configuration.artifactViewFor(attrValue: String): ArtifactView = inc
   it.lenient(true)
 }
 
-internal fun Configuration.externalArtifactsFor(attrValue: String): ArtifactCollection = externalArtifactViewFor(attrValue).artifacts
+internal fun Configuration.externalArtifactsFor(attrValue: String): ArtifactCollection =
+  externalArtifactViewFor(attrValue).artifacts
 
 private fun Configuration.externalArtifactViewFor(attrValue: String): ArtifactView = incoming.artifactView {
   it.attributes.attribute(attributeKey, attrValue)
@@ -66,7 +67,20 @@ internal object ArtifactAttributes {
   const val ANDROID_JNI = "android-jni"
   const val ANDROID_LINT = "android-lint"
   const val DYLIB = "dylib"
+
+  /**
+   * Some KMP/native libraries (local projects?) are published with `artifactType="klib"`...
+   *
+   * @see [ORG_JETBRAINS_KOTLIN_KLIB]
+   */
   const val KLIB = "klib"
+
+  /**
+   * ...and others are published with `artifactType="org.jetbrains.kotlin.klib"`.
+   *
+   * @see [KLIB]
+   */
+  const val ORG_JETBRAINS_KOTLIN_KLIB = "org.jetbrains.kotlin.klib"
 
   /** This is only available on the _runtime_ classpath. */
   const val ANDROID_ASSETS = "android-assets"

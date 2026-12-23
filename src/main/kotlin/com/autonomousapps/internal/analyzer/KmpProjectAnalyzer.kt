@@ -105,9 +105,7 @@ internal class KmpProjectAnalyzer(
   override fun registerExplodedKlibsTask(): TaskProvider<ExplodeKlibTask> {
     return project.tasks.register("explodeKlibs$taskNameSuffix", ExplodeKlibTask::class.java) { t ->
       t.kotlinCompilerEmbeddableClasspath.setFrom(kotlinCompilerEmbeddable)
-      t.withClasspath(
-        project.configurations.named(compileConfigurationName).resolvedArtifactsFor(ArtifactAttributes.KLIB)
-      )
+      t.withClasspath(project.configurations.named(compileConfigurationName))
       t.output.set(outputPaths.explodedKlibsPath)
     }
   }
