@@ -143,7 +143,7 @@ final class FieldSpottrProject extends AbstractKmpProject {
                   implementation('app.cash.sqldelight:android-driver:2.4.1'),
                 )
               }
-              sourceSets.named("androidHostTest", true) { androidHostTest ->
+              sourceSets.named('androidHostTest', true) { androidHostTest ->
                 androidHostTest.dependencies(
                   implementation('kotlin("test")'),
                   implementation('com.willowtreeapps.assertk:assertk:0.28.1'),
@@ -770,37 +770,38 @@ final class FieldSpottrProject extends AbstractKmpProject {
     // androidMain
     Advice.ofRemove(moduleCoordinates('com.bugsnag:bugsnag-android:6.28.2'), 'androidMainImplementation'),
     Advice.ofRemove(moduleCoordinates('org.jetbrains.compose.ui:ui-tooling:1.13.0'), 'androidMainImplementation'),
-    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-adaptive:0.40.0'), 'commonMainApi'),
-    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuit-foundation:0.40.0'), 'commonMainImplementation'),
-    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuit-overlay:0.40.0'), 'commonMainImplementation'),
-    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-gesture-navigation:0.40.0'), 'commonMainImplementation'),
-    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-overlays:0.40.0'), 'commonMainImplementation'),
     Advice.ofAdd(moduleCoordinates('androidx.compose.runtime:runtime-annotation:1.13.1'), 'androidMainImplementation'),
     Advice.ofAdd(moduleCoordinates('androidx.sqlite:sqlite:2.7.1'), 'androidMainImplementation'),
     Advice.ofAdd(moduleCoordinates('com.bugsnag:bugsnag-android-core:6.28.2'), 'androidMainImplementation'),
     Advice.ofChange(moduleCoordinates('androidx.work:work-runtime:2.12.0'), 'androidMainImplementation', 'androidMainApi'),
     Advice.ofChange(moduleCoordinates('app.cash.sqldelight:android-driver:2.4.1'), 'androidMainImplementation', 'androidMainApi'),
     Advice.ofChange(moduleCoordinates('org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'), 'androidMainImplementation', 'androidMainRuntimeOnly'),
-    Advice.ofChange(moduleCoordinates('org.slf4j:slf4j-nop:2.0.20'), 'jvmMainImplementation', 'jvmMainRuntimeOnly'),
 
     // commonMain
     Advice.ofRemove(moduleCoordinates('androidx.compose.runtime:runtime-retain:1.13.1'), 'commonMainImplementation'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-adaptive:0.40.0'), 'commonMainApi'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuit-foundation:0.40.0'), 'commonMainImplementation'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuit-overlay:0.40.0'), 'commonMainImplementation'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-gesture-navigation:0.40.0'), 'commonMainImplementation'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-overlays:0.40.0'), 'commonMainImplementation'),
     Advice.ofRemove(moduleCoordinates('org.jetbrains.androidx.window:window-core:1.5.1'), 'commonMainImplementation'),
-    Advice.ofAdd(moduleCoordinates("androidx.compose.runtime:runtime:1.13.1"), 'commonMainApi'),
-    Advice.ofAdd(moduleCoordinates("androidx.compose.foundation:foundation-layout:1.13.0"), 'commonMainImplementation'),
-    Advice.ofAdd(moduleCoordinates("androidx.compose.foundation:foundation:1.13.0"), 'commonMainImplementation'),
-    Advice.ofAdd(moduleCoordinates("androidx.compose.material3:material3:1.5.0"), 'commonMainImplementation'),
-    Advice.ofAdd(moduleCoordinates("org.jetbrains.compose.foundation:foundation-layout:1.13.0"), 'commonMainImplementation'),
-    Advice.ofAdd(moduleCoordinates("org.jetbrains.compose.foundation:foundation:1.13.0"), 'commonMainImplementation'),
-    Advice.ofAdd(moduleCoordinates("org.jetbrains.compose.ui:ui-text:1.13.0"), 'commonMainImplementation'),
-    Advice.ofAdd(moduleCoordinates("org.jetbrains.compose.ui:ui-unit:1.13.0"), 'commonMainImplementation'),
-    Advice.ofAdd(moduleCoordinates("org.jetbrains.compose.ui:ui:1.13.0"), 'commonMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('androidx.compose.runtime:runtime:1.13.1'), 'commonMainApi'),
+    Advice.ofAdd(moduleCoordinates('androidx.compose.foundation:foundation-layout:1.13.0'), 'commonMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('androidx.compose.foundation:foundation:1.13.0'), 'commonMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('androidx.compose.material3:material3:1.5.0'), 'commonMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('app.cash.sqldelight:runtime:2.4.1'), 'commonMainApi'),
+    Advice.ofAdd(moduleCoordinates('org.jetbrains.compose.foundation:foundation-layout:1.13.0'), 'commonMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('org.jetbrains.compose.foundation:foundation:1.13.0'), 'commonMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('org.jetbrains.compose.ui:ui-text:1.13.0'), 'commonMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('org.jetbrains.compose.ui:ui-unit:1.13.0'), 'commonMainImplementation'),
+    Advice.ofAdd(moduleCoordinates('org.jetbrains.compose.ui:ui:1.13.0'), 'commonMainImplementation'),
     Advice.ofChange(projectCoordinates(':models'), 'commonMainImplementation', 'commonMainApi'),
 
     // iosMain
     Advice.ofRemove(moduleCoordinates('io.ktor:ktor-client-darwin:3.6.2'), 'iosMainImplementation'),
 
-    // jvmTest
+    // jvmMain and jvmTest
+    Advice.ofChange(moduleCoordinates('org.slf4j:slf4j-nop:2.0.20'), 'jvmMainImplementation', 'jvmMainRuntimeOnly'),
     // nb: this duplication is correct. This dep is declared twice.
     Advice.ofRemove(moduleCoordinates('app.cash.sqldelight:sqlite-driver:2.4.1'), 'jvmMainImplementation'),
     Advice.ofRemove(moduleCoordinates('app.cash.sqldelight:sqlite-driver:2.4.1'), 'jvmTestImplementation'),

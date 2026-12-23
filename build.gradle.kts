@@ -185,6 +185,7 @@ dependencies {
   testRuntimeOnly(libs.junit.engine)
   testRuntimeOnly(libs.junit.launcher)
 
+  functionalTestImplementation(libs.assertj)
   functionalTestImplementation(libs.groovy)
 
   smokeTestImplementation(libs.commons.io) {
