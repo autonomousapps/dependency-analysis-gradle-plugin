@@ -14,18 +14,18 @@ import org.jetbrains.kotlin.library.abi.*
 @OptIn(ExperimentalLibraryAbiReader::class)
 internal object KlibExploder {
 
-  fun explode(libraryAbi: LibraryAbi, relativePath: String): LocalKlib {
-    return LocalKlib(
-      relativePath = relativePath,
-      uniqueName = libraryAbi.uniqueName,
-      platformTargets = platformTargets(libraryAbi),
-      symbols = flattenAndExcludeKotlin(klibDeclarations(libraryAbi)),
-    )
-  }
-
   fun explode(libraryAbi: LibraryAbi, coordinates: Coordinates): ExplodedKlib {
     return ExplodedKlib(
       coordinates = coordinates,
+      uniqueName = libraryAbi.uniqueName,
+      platformTargets = platformTargets(libraryAbi),
+      symbols = topLevelDeclarations(libraryAbi),
+    )
+  }
+
+  fun explode(libraryAbi: LibraryAbi, relativePath: String): LocalKlib {
+    return LocalKlib(
+      relativePath = relativePath,
       uniqueName = libraryAbi.uniqueName,
       platformTargets = platformTargets(libraryAbi),
       symbols = flattenAndExcludeKotlin(klibDeclarations(libraryAbi)),
@@ -39,6 +39,13 @@ internal object KlibExploder {
         is LibraryTarget.WASM -> target.name
       }
     }
+  }
+
+  private fun topLevelDeclarations(libraryAbi: LibraryAbi): Set<String> {
+    return libraryAbi
+      .topLevelDeclarations
+      .declarations
+      .mapToOrderedSet { it.qualifiedName.fqcn() }
   }
 
   // This form (mostly!) preserves the structure of the klib. We simplify in the next path for serialization, both to

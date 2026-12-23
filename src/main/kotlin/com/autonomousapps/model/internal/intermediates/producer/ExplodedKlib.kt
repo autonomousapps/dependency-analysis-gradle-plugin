@@ -14,10 +14,7 @@ internal data class ExplodedKlib(
   override val coordinates: Coordinates,
   val uniqueName: String,
   val platformTargets: Set<String>,
-  /**
-   * A flattened set of all symbols across all declarations (classes, properties, functions, enums), including value
-   * parameters, type arguments, and return types.
-   */
+  /** All the top-level public types provided by this klib. */
   val symbols: Set<String>,
 ) : DependencyView<ExplodedKlib> {
 
