@@ -6,8 +6,9 @@ import com.autonomousapps.internal.utils.LexicographicIterableComparator
 import com.squareup.moshi.JsonClass
 
 /**
- * The same as `producer.ExplodedKlib`, but *without* `coordinates` (which are always for `this` project), and *with*
- * [relativePath].
+ * All the types exposed by the local project. These are later compared against
+ * [ExplodedKlib.symbols][com.autonomousapps.model.internal.intermediates.producer.ExplodedKlib.symbols] to see which
+ * modules own the exposed symbols.
  *
  * @see [com.autonomousapps.model.internal.intermediates.producer.ExplodedKlib]
  */
@@ -17,8 +18,8 @@ internal data class LocalKlib(
   val uniqueName: String,
   val platformTargets: Set<String>,
   /**
-   * A flattened set of all symbols across all declarations (classes, properties, functions, enums), including value
-   * parameters, type arguments, and return types.
+   * A flattened set of all publicly exposed symbols across all declarations (classes, properties, functions, enums),
+   * including value parameters, type arguments, and return types.
    */
   val symbols: Set<String>,
 ) : Comparable<LocalKlib> {

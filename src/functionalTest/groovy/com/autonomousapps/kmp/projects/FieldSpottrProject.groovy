@@ -113,8 +113,8 @@ final class FieldSpottrProject extends AbstractKmpProject {
                   implementation('androidx.compose.runtime:runtime-retain:1.13.1'),
                   implementation('com.slack.circuit:circuit-foundation:0.40.0'),
                   implementation('com.slack.circuit:circuit-overlay:0.40.0'),
-                  implementation('com.slack.circuit:circuitx-overlays:0.40.0'),
                   implementation('com.slack.circuit:circuitx-gesture-navigation:0.40.0'),
+                  implementation('com.slack.circuit:circuitx-overlays:0.40.0'),
                   implementation('app.cash.sqldelight:async-extensions:2.4.1'),
                   implementation('org.jetbrains.compose.material3:material3:1.13.0'),
                   implementation('org.jetbrains.androidx.window:window-core:1.5.1'),
@@ -770,6 +770,11 @@ final class FieldSpottrProject extends AbstractKmpProject {
     // androidMain
     Advice.ofRemove(moduleCoordinates('com.bugsnag:bugsnag-android:6.28.2'), 'androidMainImplementation'),
     Advice.ofRemove(moduleCoordinates('org.jetbrains.compose.ui:ui-tooling:1.13.0'), 'androidMainImplementation'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-adaptive:0.40.0'), 'commonMainApi'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuit-foundation:0.40.0'), 'commonMainImplementation'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuit-overlay:0.40.0'), 'commonMainImplementation'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-gesture-navigation:0.40.0'), 'commonMainImplementation'),
+    Advice.ofRemove(moduleCoordinates('com.slack.circuit:circuitx-overlays:0.40.0'), 'commonMainImplementation'),
     Advice.ofAdd(moduleCoordinates('androidx.compose.runtime:runtime-annotation:1.13.1'), 'androidMainImplementation'),
     Advice.ofAdd(moduleCoordinates('androidx.sqlite:sqlite:2.7.1'), 'androidMainImplementation'),
     Advice.ofAdd(moduleCoordinates('com.bugsnag:bugsnag-android-core:6.28.2'), 'androidMainImplementation'),
@@ -779,6 +784,7 @@ final class FieldSpottrProject extends AbstractKmpProject {
     Advice.ofChange(moduleCoordinates('org.slf4j:slf4j-nop:2.0.20'), 'jvmMainImplementation', 'jvmMainRuntimeOnly'),
 
     // commonMain
+    Advice.ofRemove(moduleCoordinates('androidx.compose.runtime:runtime-retain:1.13.1'), 'commonMainImplementation'),
     Advice.ofRemove(moduleCoordinates('org.jetbrains.androidx.window:window-core:1.5.1'), 'commonMainImplementation'),
     Advice.ofAdd(moduleCoordinates("androidx.compose.runtime:runtime:1.13.1"), 'commonMainApi'),
     Advice.ofAdd(moduleCoordinates("androidx.compose.foundation:foundation-layout:1.13.0"), 'commonMainImplementation'),
