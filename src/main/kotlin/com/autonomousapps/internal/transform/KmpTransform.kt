@@ -17,7 +17,6 @@ import com.autonomousapps.model.internal.intermediates.Usage
 import com.autonomousapps.model.internal.kmp.SourceGraph
 import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.model.source.SourceKind
-import java.util.SortedSet
 
 internal class KmpTransform(
   private val kmpSourceGraph: SourceGraph,
@@ -48,7 +47,7 @@ internal class KmpTransform(
 
     return simplify(advice)
   }
-
+  
   /** Reduce usages to fewest possible (1+). */
   private fun reduceUsages(usages: MutableSet<Usage>): MutableSet<Usage> {
     if (usages.isEmpty()) return usages
@@ -166,27 +165,18 @@ internal class KmpTransform(
    * dependencies.
    */
   private fun simplify(advice: MutableSet<Advice>): Set<Advice> {
-    // TODO(tsr): This top part is identical to JvmTransform
     val (add, remove) = advice.mutPartitionOf(
       { it.isAdd() || it.isCompileOnly() },
       { it.isRemove() || it.isRemoveCompileOnly() },
     )
 
-    val adviceByCoordinates = mutableMapOf<Coordinates, SortedSet<Advice>>()
-
-    add.forEach { theAdd ->
-      var removed = false
-
-      remove
-        .find { theRemove -> theRemove.coordinates == theAdd.coordinates }
-        ?.let { theRemove ->
-          removed = true
-
-          // nb: this code block is duplicated exactly above.
-          // Replace add + remove => change.
+    remove.forEach { theRemove ->
+      add
+        .singleOrNull { theAdd -> theRemove.coordinates == theAdd.coordinates }
+        ?.let { theAdd ->
           advice -= theAdd
           advice -= theRemove
-          remove -= theRemove
+          add -= theAdd
 
           advice += Advice.ofChange(
             coordinates = theRemove.coordinates,
@@ -194,32 +184,28 @@ internal class KmpTransform(
             toConfiguration = theAdd.toConfiguration!!
           )
         }
-
-      if (!removed) {
-        adviceByCoordinates.merge(theAdd.coordinates, theAdd)
-      }
     }
 
     // sometimes we'll get advice to add the same thing to multiple configurations that are already related. E.g.:
     // 1. add `androidx.compose.runtime:runtime-android` to `androidHostTestImplementation`
     // 2. add `androidx.compose.runtime:runtime-android` to `commonMainImplementation`
     // `androidHostTestImplementation` effectively extends from `commonMainImplementation`, so we want to remove it.
-    adviceByCoordinates
-      .filter { it.value.size > 1 }
-      .forEach { (_, addAdvice) ->
-        val sourceSetAndConfigurations = addAdvice.map { SourceSetAndConfiguration.of(it) }
-        val lca = kmpSourceGraph.graph.lowestCommonAncestorOrNull(
-          KmpSourceKind.COMMON_MAIN_NAME,
-          sourceSetAndConfigurations.sourceSetNames(),
-        )
+    if (add.size > 1) {
+      val sourceSetAndConfigurations = add.map { SourceSetAndConfiguration.of(it) }
+      val lca = kmpSourceGraph.graph.lowestCommonAncestorOrNull(
+        KmpSourceKind.COMMON_MAIN_NAME,
+        sourceSetAndConfigurations.sourceSetNames(),
+      )
 
-        if (lca != null) {
-          val badConfigurationNames = sourceSetAndConfigurations
-            .filter { it.sourceSetName != lca }
-            .map { it.toConfiguration }
-          advice.removeIf { it.toConfiguration in badConfigurationNames }
-        }
+      // This is only valid if the LCA is in the set of add-advice, otherwise we need to keep it all.
+      val sourceSetNames = sourceSetAndConfigurations.map { it.sourceSetName }
+      if (lca != null && lca in sourceSetNames) {
+        val badConfigurationNames = sourceSetAndConfigurations
+          .filter { it.sourceSetName != lca }
+          .map { it.toConfiguration }
+        advice.removeIf { it.toConfiguration in badConfigurationNames }
       }
+    }
 
     // reduce "add to commonMainApi and add to commonTestImplementation" to "add to commonMainApi"
     if (add.any { it.toConfiguration!!.startsWith(KmpSourceKind.COMMON_MAIN_NAME) }) {
@@ -238,6 +224,56 @@ internal class KmpTransform(
       .filterNot { isDeclaredInRelatedSourceSet(advice, it) }
       .map { downgradeTestDependencies(it) }
       .toSet()
+  }
+
+  /**
+   * We don't want to be forced to redeclare dependencies in related source sets. Consider (pseudocode):
+   * ```
+   * // build.gradle
+   * sourceSets.functionalTest.extendsFrom sourceSets.test
+   *
+   * dependencies {
+   *   testImplementation 'foo:bar:1.0'
+   *   // functionalTestImplementation will also "inherit" the 'foo:bar:1.0' dependency.
+   * }
+   * ```
+   *
+   * nb: returning false means "keep this advice."
+   */
+  override fun isDeclaredInRelatedSourceSet(allAdvice: Set<Advice>, advice: Advice): Boolean {
+    if (!advice.isAnyAdd()) return false
+
+    val sourceSetName = DependencyScope.sourceSetName(advice.toConfiguration!!)
+
+    // With explicit source sets, a source set may not be related to any other.
+    if (explicitFor(sourceSetName)) return false
+
+    val isTestRelated = sourceSetName?.let { DependencyScope.isTestRelated(it) } == true
+
+    // Don't strip advice that improves correctness (e.g., declaring something on an "api-like" configuration).
+    // Unless it's api-like on a test source set, which makes no sense.
+    if (advice.isToApiLike() && !isTestRelated) return false
+
+    // Instead of attempting a complex algorithm to get it "just right", if we see ANY downgrade advice, we bail out.
+    // This particular function is already an optimization to support a scenario we arguably shouldn't, leading to
+    // increasingly complex and brittle code. That is, it supports the special case that main deps are generally
+    // visible to test. Perhaps we should just stop doing that.
+    val anyDowngrade = allAdvice.any { it.isDowngrade() }
+    if (anyDowngrade) return false
+
+    val sourceSets = directDependencies[advice.coordinates.identifier].mapToSet { sourceKind -> sourceKind.name }
+
+    // If the advice is to add something to `commonTest`, and it's already on `<something>Main`, then we assume it's
+    // already visible to `commonTest` and there's no need to explicitly add it. I'm uncertain about this heuristic.
+    if (sourceSetName == KmpSourceKind.COMMON_TEST_NAME && sourceSets.any { it.endsWith("Main") }) {
+      return true
+    }
+
+    // There's "no point" in adding a new declaration when that dependency is already available as a direct dependency,
+    // UNLESS we also happen to have some advice that might DOWNGRADE/REMOVE that declaration. For example, we might be
+    // about to advise the user to remove an `implementation` dependency, in which case the advice to also add a
+    // `testImplementation` dependency IS NOT redundant and SHOULD NOT be filtered out.
+    return sourceSetName in sourceSets
   }
 
   private class SourceSetAndConfiguration(

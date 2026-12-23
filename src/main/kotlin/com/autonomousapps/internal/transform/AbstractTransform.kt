@@ -17,7 +17,6 @@ import com.autonomousapps.model.internal.declaration.Bucket
 import com.autonomousapps.model.internal.declaration.ConfigurationNames
 import com.autonomousapps.model.internal.declaration.Declaration
 import com.autonomousapps.model.internal.intermediates.Usage
-import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.model.source.SourceKind
 import com.google.common.collect.SetMultimap
 import org.gradle.api.attributes.Category
@@ -146,11 +145,7 @@ internal abstract class AbstractTransform(
     usages.asSequence()
       // Don't add unused usages!
       .filterUsed()
-      // Don't add runtimeOnly or compileOnly (compileOnly, compileOnlyApi, providedCompile) declarations
-      // nb: this probably remains the correct choice, but it can lead to issues when we remove an "unused" dependency
-      // and fail to add a required runtimeOnly dependency that was part of the unused dep's transitive graph. Removing
-      // this line would lead to "super strict" declarations that are, perhaps, more bazel-like (every classpath
-      // consists only of positively-declared dependencies).
+      // Don't add compileOnly (compileOnly, compileOnlyApi, providedCompile) declarations
       .filterNot { usage -> usage.bucket == Bucket.COMPILE_ONLY }
       // Don't add something that is only present on the compileClasspath as that will change the runtimeClasspath,
       // which we do not want to do.
@@ -202,7 +197,7 @@ internal abstract class AbstractTransform(
    *
    * nb: returning false means "keep this advice."
    */
-  protected fun isDeclaredInRelatedSourceSet(allAdvice: Set<Advice>, advice: Advice): Boolean {
+  protected open fun isDeclaredInRelatedSourceSet(allAdvice: Set<Advice>, advice: Advice): Boolean {
     if (!advice.isAnyAdd()) return false
 
     val sourceSetName = DependencyScope.sourceSetName(advice.toConfiguration!!)
@@ -224,13 +219,6 @@ internal abstract class AbstractTransform(
     if (anyDowngrade) return false
 
     val sourceSets = directDependencies[advice.coordinates.identifier].mapToSet { sourceKind -> sourceKind.name }
-
-    // This is for KMP only, which means it's not really in the right spot.
-    // If the advice is to add something to `commonTest`, and it's already on `<something>Main`, then we assume it's
-    // already visible to `commonTest` and there's no need to explicitly add it. I'm uncertain about this heuristic.
-    if (this is KmpTransform && sourceSetName == KmpSourceKind.COMMON_TEST_NAME && sourceSets.any { it.endsWith("Main") }) {
-      return true
-    }
 
     // There's "no point" in adding a new declaration when that dependency is already available as a direct dependency,
     // UNLESS we also happen to have some advice that might DOWNGRADE/REMOVE that declaration. For example, we might be
