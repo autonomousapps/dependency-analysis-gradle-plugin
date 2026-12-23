@@ -255,9 +255,9 @@ internal class Bundles private constructor(
       "android",
       "desktop",
       "jvm",
-      // klib stuff
-      "iosarm64",
-      "iossimulatorarm64"
+      // klib stuff (yes, can be in either case)
+      "iosarm64", "iosArm64",
+      "iossimulatorarm64", "iosSimulatorArm64",
     )
 
     fun of(
