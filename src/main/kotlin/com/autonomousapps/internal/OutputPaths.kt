@@ -89,6 +89,7 @@ internal class NoVariantOutputPaths(private val project: Project) {
 
   val locationsPath = file("$ROOT_DIR/declarations.json")
   val kmpSourcesPath = file("$ROOT_DIR/kmp-sources.json")
+  val kmpCompilationsPath = file("$ROOT_DIR/kmp-compilations.json")
   val kmpSourceGraphPath = file("$ROOT_DIR/kmp-source-graph.json")
   val resolvedDepsPath = file("$ROOT_DIR/resolved-dependencies-report.txt")
   val resolvedAllLibsVersionsTomlPath = file("$ROOT_DIR/resolvedAllLibs.versions.toml")
