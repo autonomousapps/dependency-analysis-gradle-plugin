@@ -5,7 +5,10 @@ package com.autonomousapps.internal.transform
 import com.autonomousapps.graph.Graphs.lowestCommonAncestorOrNull
 import com.autonomousapps.internal.DependencyScope
 import com.autonomousapps.internal.transform.KmpTransform.SourceSetAndConfiguration.Companion.sourceSetNames
-import com.autonomousapps.internal.utils.*
+import com.autonomousapps.internal.utils.capitalizeSafely
+import com.autonomousapps.internal.utils.filterToSet
+import com.autonomousapps.internal.utils.mapToSet
+import com.autonomousapps.internal.utils.mutPartitionOf
 import com.autonomousapps.model.Advice
 import com.autonomousapps.model.Coordinates
 import com.autonomousapps.model.internal.DependencyGraphView
@@ -14,12 +17,14 @@ import com.autonomousapps.model.internal.declaration.ConfigurationNames
 import com.autonomousapps.model.internal.declaration.Declaration
 import com.autonomousapps.model.internal.intermediates.Reason
 import com.autonomousapps.model.internal.intermediates.Usage
+import com.autonomousapps.model.internal.kmp.KmpCompilation
 import com.autonomousapps.model.internal.kmp.SourceGraph
 import com.autonomousapps.model.source.KmpSourceKind
 import com.autonomousapps.model.source.SourceKind
 
 internal class KmpTransform(
   private val kmpSourceGraph: SourceGraph,
+  private val kmpCompilations: Set<KmpCompilation>,
   coordinates: Coordinates,
   declarations: Set<Declaration>,
   explicitSourceSets: Set<String>,
@@ -38,64 +43,45 @@ internal class KmpTransform(
 ) {
 
   override fun reduce(usages: Set<Usage>): Set<Advice> {
+    checkUsages(usages)
+
     val advice = mutableSetOf<Advice>()
 
     val declarations = declarations.forCoordinates(coordinates)
 
-    val reducedUsages = reduceUsages(usages.toMutableSet())
+    val reducedUsages = reduceUsages(usages)
     computeAdvice(advice, reducedUsages, declarations.toMutableSet())
 
     return simplify(advice)
   }
-  
-  /** Reduce usages to fewest possible (1+). */
-  private fun reduceUsages(usages: MutableSet<Usage>): MutableSet<Usage> {
-    if (usages.isEmpty()) return usages
 
+  private fun checkUsages(usages: Set<Usage>) {
     val kinds = usages.mapToSet { it.sourceKind.kind }
     check(kinds.size == 1) { "Expected a single ${SourceKind::class.java.simpleName}. Got: $kinds" }
+  }
 
-    // This could be a JVM module or an Android module only analyzing a singe variant. For the latter, we need to
-    // transform it into a "main" variant.
-    return if (usages.size == 1) {
-      val usage = usages.first()
-      Usage(
-        buildType = null,
-        flavor = null,
-        sourceKind = usage.sourceKind.base(),
-        bucket = usage.bucket,
-        reasons = usage.reasons,
-      ).intoMutableSet()
-    } else if (!isSingleBucketForSingleVariant(usages)) {
-      val usagesBySourceSet = mutableMapOf<String, Usage>()
-      usages.forEach { usage ->
-        usagesBySourceSet.merge(usage.sourceKind.name, usage) { acc, inc ->
-          Usage(
-            buildType = null,
-            flavor = null,
-            // TODO(tsr): this is lossy. Maybe the solution is to craft an artificial classpath for 'commonX' SourceKinds.
-            //  `acc` might have compileClasspathName=androidCompileClasspath, runtimeClasspathName=androidRuntimeClasspath
-            //  `inc` might have compileClasspathName=jvmCompileClasspath, runtimeClasspathName=jvmRuntimeClasspath
-            sourceKind = acc.sourceKind,
-            bucket = acc.bucket.highest(inc.bucket),
-            reasons = acc.reasons.plus(inc.reasons)
-          )
-        }
+  /** Reduce usages to fewest possible (1+). */
+  private fun reduceUsages(usages: Set<Usage>): MutableSet<Usage> {
+    if (usages.size <= 1) return usages.toMutableSet()
+
+    val usagesBySourceSet = mutableMapOf<String, Usage>()
+
+    usages.forEach { usage ->
+      usagesBySourceSet.merge(usage.sourceKind.name, usage) { acc, inc ->
+        Usage(
+          buildType = null,
+          flavor = null,
+          // TODO(tsr): this is lossy. Maybe the solution is to craft an artificial classpath for 'commonX' SourceKinds.
+          //  `acc` might have compileClasspathName=androidCompileClasspath, runtimeClasspathName=androidRuntimeClasspath
+          //  `inc` might have compileClasspathName=jvmCompileClasspath, runtimeClasspathName=jvmRuntimeClasspath
+          sourceKind = acc.sourceKind,
+          bucket = acc.bucket.highest(inc.bucket),
+          reasons = acc.reasons.plus(inc.reasons)
+        )
       }
-
-      usagesBySourceSet.values.toMutableSet()
-    } else {
-      // More than one usage, but all in the same bucket with the same variant. We reduce the usages to a single usage.
-      val usage = usages.first()
-      Usage(
-        buildType = null,
-        flavor = null,
-        // TODO(tsr): this is lossy. There isn't a true "base" concept in KMP.
-        sourceKind = usage.sourceKind.base(),
-        bucket = usage.bucket,
-        reasons = usages.flatMapToSet { it.reasons },
-      ).intoMutableSet()
     }
+
+    return usagesBySourceSet.values.toMutableSet()
   }
 
   /** Turn usage information into actionable advice. */
@@ -127,6 +113,7 @@ internal class KmpTransform(
             // Don't remove a declaration on runtimeOnly
             && decl.bucket(configurationNames) != Bucket.RUNTIME_ONLY
           ) {
+            // remove unused
             advice += Advice.ofRemove(
               coordinates = declarationCoordinates(decl),
               declaration = decl
@@ -140,6 +127,7 @@ internal class KmpTransform(
             // Don't change a declaration on runtimeOnly
             && decl.bucket(configurationNames) != Bucket.RUNTIME_ONLY
           ) {
+            // change to correct configuration
             advice += Advice.ofChange(
               coordinates = declarationCoordinates(decl),
               fromConfiguration = decl.configurationName,
@@ -186,24 +174,40 @@ internal class KmpTransform(
         }
     }
 
-    // sometimes we'll get advice to add the same thing to multiple configurations that are already related. E.g.:
-    // 1. add `androidx.compose.runtime:runtime-android` to `androidHostTestImplementation`
-    // 2. add `androidx.compose.runtime:runtime-android` to `commonMainImplementation`
-    // `androidHostTestImplementation` effectively extends from `commonMainImplementation`, so we want to remove it.
     if (add.size > 1) {
-      val sourceSetAndConfigurations = add.map { SourceSetAndConfiguration.of(it) }
+      val sourceSetAndConfigurationsForAdd = add.map { SourceSetAndConfiguration.ofAdd(it) }
       val lca = kmpSourceGraph.graph.lowestCommonAncestorOrNull(
         KmpSourceKind.COMMON_MAIN_NAME,
-        sourceSetAndConfigurations.sourceSetNames(),
+        sourceSetAndConfigurationsForAdd.sourceSetNames(),
       )
 
       // This is only valid if the LCA is in the set of add-advice, otherwise we need to keep it all.
-      val sourceSetNames = sourceSetAndConfigurations.map { it.sourceSetName }
-      if (lca != null && lca in sourceSetNames) {
-        val badConfigurationNames = sourceSetAndConfigurations
+      val sourceSetNamesForAdd = sourceSetAndConfigurationsForAdd.mapToSet { it.sourceSetName }
+
+      // sometimes we'll get advice to add the same thing to multiple configurations that are already related. E.g.:
+      // 1. add `androidx.compose.runtime:runtime-android` to `androidHostTestImplementation`
+      // 2. add `androidx.compose.runtime:runtime-android` to `commonMainImplementation`
+      // `androidHostTestImplementation` effectively extends from `commonMainImplementation`, so we want to remove it.
+      if (lca != null && lca in sourceSetNamesForAdd) {
+        val badConfigurationNames = sourceSetAndConfigurationsForAdd
           .filter { it.sourceSetName != lca }
-          .map { it.toConfiguration }
+          .map { it.configuration }
         advice.removeIf { it.toConfiguration in badConfigurationNames }
+      }
+
+      // In the case where we are using something in *all* main compilations, then do *not* suggest removing it from
+      // commonMain and adding to each of $targetMain individually.
+      val sourceSetAndConfigurationsForRemove = remove.map { SourceSetAndConfiguration.ofRemove(it) }
+      val mainCompilationNames = kmpCompilations
+        .filterToSet(KmpCompilation::isMain)
+        .mapToSet { "${it.target}${it.name.capitalizeSafely()}" }
+
+      val matches = matches(sourceSetNamesForAdd.toMutableSet(), mainCompilationNames.toMutableSet())
+      val removeLca = sourceSetAndConfigurationsForRemove.find { it.sourceSetName == lca }?.advice
+
+      if (matches && removeLca != null) {
+        advice.remove(removeLca)
+        advice.removeAll(add)
       }
     }
 
@@ -224,6 +228,33 @@ internal class KmpTransform(
       .filterNot { isDeclaredInRelatedSourceSet(advice, it) }
       .map { downgradeTestDependencies(it) }
       .toSet()
+  }
+
+  // sourceSetName can be (e.g.)       "androidMain" or "iosMain".
+  // mainCompilationName can be (e.g.) "androidMain" or "iosArm64Main" or "iosSimulatorArm64Main".
+  // "iosMain" is a match for either of "iosArm64Main" or "iosSimulatorArm64Main" (etc).
+  private fun matches(sourceSetNames: MutableSet<String>, mainCompilationNames: MutableSet<String>): Boolean {
+    val sourceSetsIter = sourceSetNames.iterator()
+    while (sourceSetsIter.hasNext()) {
+      val sourceSet = sourceSetsIter.next()
+
+      // Get all the main compilations that match `sourceSet`. This can be multiple particularly in the case of ios
+      // targets
+      val mainCompilations = mainCompilationNames
+        .filterToSet { mainCompilation ->
+          // either an exact match or a regex match for the ios case. Need the latter because, in `ComputeUsagesTask`,
+          // we map the actual source kind to the "primary" source kind. That was a mistake.
+          sourceSet == mainCompilation || (sourceSet == "iosMain" && mainCompilation.matches(KmpCompilation.IOS_REGEX))
+        }
+
+      if (mainCompilations.isNotEmpty()) {
+        sourceSetsIter.remove()
+        mainCompilationNames.removeAll(mainCompilations)
+      }
+    }
+
+    // If all have a match on both sides, then the we have a total match
+    return sourceSetNames.isEmpty() && mainCompilationNames.isEmpty()
   }
 
   /**
@@ -276,24 +307,39 @@ internal class KmpTransform(
     return sourceSetName in sourceSets
   }
 
-  private class SourceSetAndConfiguration(
+  private data class SourceSetAndConfiguration(
+    val advice: Advice,
     val sourceSetName: String,
-    val toConfiguration: String,
+    val configuration: String,
   ) {
     companion object {
-      fun of(advice: Advice): SourceSetAndConfiguration {
+      fun ofAdd(advice: Advice): SourceSetAndConfiguration {
         val toConfiguration = requireNotNull(advice.toConfiguration) { "Expected add-advice. Was $advice" }
         val sourceSetName = requireNotNull(DependencyScope.sourceSetName(toConfiguration)) {
           "Expected non-null sourceSetName. Couldn't compute from toConfiguration='$toConfiguration'"
         }
 
         return SourceSetAndConfiguration(
+          advice = advice,
           sourceSetName = sourceSetName,
-          toConfiguration = toConfiguration,
+          configuration = toConfiguration,
         )
       }
 
-      fun List<SourceSetAndConfiguration>.sourceSetNames(): List<String> = map { it.sourceSetName }
+      fun ofRemove(advice: Advice): SourceSetAndConfiguration {
+        val fromConfiguration = requireNotNull(advice.fromConfiguration) { "Expected remove-advice. Was $advice" }
+        val sourceSetName = requireNotNull(DependencyScope.sourceSetName(fromConfiguration)) {
+          "Expected non-null sourceSetName. Couldn't compute from toConfiguration='$fromConfiguration'"
+        }
+
+        return SourceSetAndConfiguration(
+          advice = advice,
+          sourceSetName = sourceSetName,
+          configuration = fromConfiguration,
+        )
+      }
+
+      fun Collection<SourceSetAndConfiguration>.sourceSetNames(): Set<String> = mapToSet { it.sourceSetName }
     }
   }
 }

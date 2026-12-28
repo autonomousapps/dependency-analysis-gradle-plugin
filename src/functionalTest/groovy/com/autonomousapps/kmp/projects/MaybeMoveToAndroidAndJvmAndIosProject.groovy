@@ -10,23 +10,27 @@ import com.autonomousapps.model.ProjectAdvice
 import static com.autonomousapps.AdviceHelper.*
 import static com.autonomousapps.kit.gradle.Dependency.implementation
 
-final class MoveToAndroidAndJvmProject extends AbstractKmpProject {
+final class MaybeMoveToAndroidAndJvmAndIosProject extends AbstractKmpProject {
 
+  private final List<String> sourceSets
   final GradleProject gradleProject
 
-  MoveToAndroidAndJvmProject(agpVersion) {
+  MaybeMoveToAndroidAndJvmAndIosProject(agpVersion, List<String> sourceSets) {
     super(KOTLIN_VERSION, agpVersion as String)
+    this.sourceSets = sourceSets
     this.gradleProject = build()
   }
 
   private GradleProject build() {
     return newGradleProjectBuilder()
       .withAndroidKmpLibProject('consumer') { s ->
-        s.sources = consumerSources()
+        s.sources = sourceSets.collect { consumerSource(it) }
         s.withBuildScript { bs ->
           bs.plugins = androidKmpLibrary
           bs.kotlinKmp { k ->
             k.jvm()
+            k.iosArm64()
+            k.iosSimulatorArm64()
             k.android { a ->
               a.namespace = 'dagp.consumer'
               a.compileSdk = 33
@@ -34,9 +38,7 @@ final class MoveToAndroidAndJvmProject extends AbstractKmpProject {
             }
             k.sourceSets { sourceSets ->
               sourceSets.commonMain { commonMain ->
-                commonMain.dependencies(
-                  implementation(':producer'),
-                )
+                commonMain.dependencies(implementation(':producer'))
               }
             }
           }
@@ -48,6 +50,8 @@ final class MoveToAndroidAndJvmProject extends AbstractKmpProject {
           bs.plugins = androidKmpLibrary
           bs.kotlinKmp { k ->
             k.jvm()
+            k.iosArm64()
+            k.iosSimulatorArm64()
             k.android { a ->
               a.namespace = 'dagp.producer'
               a.compileSdk = 33
@@ -59,37 +63,22 @@ final class MoveToAndroidAndJvmProject extends AbstractKmpProject {
       .write()
   }
 
-  private static List<Source> consumerSources() {
-    return [
-      Source
-        .kotlin(
-          '''
-            package consumer.android.main
+  private static Source consumerSource(String sourceSet) {
+    return Source
+      .kotlin(
+        """
+          package consumer
 
-            import producer.common.main.Producer
+          import producer.Producer
 
-            class AndroidConsumer {
-              fun consume(): Int = Producer().produce()
-            }
-          '''
-        )
-        .withSourceSet('androidMain')
-        .build(),
-      Source
-        .kotlin(
-          '''
-            package consumer.jvm.main
-
-            import producer.common.main.Producer
-
-            class JvmConsumer {
-              fun consume(): Int = Producer().produce()
-            }
-          '''
-        )
-        .withSourceSet('jvmMain')
-        .build(),
-    ]
+          class ${sourceSet.capitalize()}Consumer {
+            fun consume(): Int = Producer().produce()
+          }
+        """
+      )
+      .withPath('consumer', "${sourceSet.capitalize()}Consumer")
+      .withSourceSet(sourceSet)
+      .build()
   }
 
   private static List<Source> producerSources() {
@@ -97,10 +86,10 @@ final class MoveToAndroidAndJvmProject extends AbstractKmpProject {
       Source
         .kotlin(
           '''
-            package producer.common.main
+            package producer
 
             class Producer {
-              fun produce(): Int = 1
+              fun produce(): Int = 42
             }
           '''
         )
@@ -113,14 +102,24 @@ final class MoveToAndroidAndJvmProject extends AbstractKmpProject {
     return actualProjectAdvice(gradleProject)
   }
 
-  private final Set<Advice> consumerAdvice = [
-    Advice.ofRemove(projectCoordinates(':producer'), 'commonMainImplementation'),
-    Advice.ofAdd(projectCoordinates(':producer'), 'androidMainImplementation'),
-    Advice.ofAdd(projectCoordinates(':producer'), 'jvmMainImplementation'),
-  ]
+  private Set<Advice> consumerAdvice() {
+    if (sourceSets.size() == 3) {
+      // If all three sources sets are active, then we want to keep the declaration on `commonMain`.
+      return []
+    } else {
+      // If not all three source sets are active, then we want to remove the declaration from `commonMain`, and add new
+      // ones to each of the active source sets.
+      def producer = projectCoordinates(':producer')
+      def remove = Advice.ofRemove(producer, 'commonMainImplementation')
+      def add = sourceSets.collect { Advice.ofAdd(producer, "${it}Implementation") }
+      return [remove, *add] as Set<Advice>
+    }
+  }
 
-  final Set<ProjectAdvice> expectedBuildHealth = [
-    projectAdviceForDependencies(':consumer', consumerAdvice),
-    emptyProjectAdviceFor(':producer'),
-  ]
+  Set<ProjectAdvice> expectedBuildHealth() {
+    return [
+      projectAdviceForDependencies(':consumer', consumerAdvice()),
+      emptyProjectAdviceFor(':producer'),
+    ]
+  }
 }

@@ -29,6 +29,7 @@ import com.autonomousapps.internal.utils.log
 import com.autonomousapps.internal.utils.project.buildPath
 import com.autonomousapps.internal.utils.toJson
 import com.autonomousapps.model.internal.ProjectType
+import com.autonomousapps.model.internal.kmp.KmpCompilation
 import com.autonomousapps.model.source.AndroidSourceKind
 import com.autonomousapps.model.source.JvmSourceKind
 import com.autonomousapps.model.source.SourceKind
@@ -798,9 +799,11 @@ internal class ProjectPlugin(private val project: Project) {
 
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
     val findKmpSourcesTask = FindKmpSourcesTask.register(this, kotlin)
+    val trackKmpCompilationsTask = TrackKmpCompilationsTask.register(this)
 
     computeAdviceTask.configure { t ->
       t.kmpSourceGraph.set(findKmpSourcesTask.flatMap { it.outputGraph })
+      t.kmpCompilations.set(trackKmpCompilationsTask.flatMap { it.output })
     }
 
     kotlin
@@ -810,6 +813,8 @@ internal class ProjectPlugin(private val project: Project) {
           .configureEach { compilation ->
             if (isSupportedCompilation(compilation)) {
               //println("CONFIGURING target='${compilation.target.name}', compilation='${compilation.name}' platformType='${compilation.target.platformType}' (${compilation.javaClass.simpleName})")
+              trackKmpCompilationsTask.configure { t -> t.kmpCompilations.add(KmpCompilation.serializable(compilation)) }
+
               try {
                 val hasAbi = hasAbi(compilation)
 

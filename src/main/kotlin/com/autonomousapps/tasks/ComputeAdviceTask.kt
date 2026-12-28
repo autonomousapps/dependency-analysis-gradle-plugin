@@ -15,6 +15,7 @@ import com.autonomousapps.model.internal.declaration.Bucket
 import com.autonomousapps.model.internal.declaration.ConfigurationNames
 import com.autonomousapps.model.internal.declaration.Declaration
 import com.autonomousapps.model.internal.intermediates.*
+import com.autonomousapps.model.internal.kmp.KmpCompilation
 import com.autonomousapps.model.internal.kmp.SourceGraph
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.RegularFile
@@ -110,6 +111,12 @@ public abstract class ComputeAdviceTask @Inject constructor(
   @get:InputFile
   public abstract val kmpSourceGraph: RegularFileProperty
 
+  /** Only available in KMP projects. */
+  @get:Optional
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  @get:InputFile
+  public abstract val kmpCompilations: RegularFileProperty
+
   /*
    * Outputs.
    */
@@ -147,6 +154,7 @@ public abstract class ComputeAdviceTask @Inject constructor(
       it.redundantPluginReport.set(redundantJvmPluginReport)
       it.duplicateClassesReports.set(duplicateClassesReports)
       it.kmpSourceGraph.set(kmpSourceGraph)
+      it.kmpCompilations.set(kmpCompilations)
 
       it.output.set(output)
       it.dependencyUsages.set(dependencyUsages)
@@ -175,6 +183,7 @@ public abstract class ComputeAdviceTask @Inject constructor(
     public val redundantPluginReport: RegularFileProperty
     public val duplicateClassesReports: ListProperty<RegularFile>
     public val kmpSourceGraph: RegularFileProperty
+    public val kmpCompilations: RegularFileProperty
 
     public val output: RegularFileProperty
     public val dependencyUsages: RegularFileProperty
@@ -222,6 +231,7 @@ public abstract class ComputeAdviceTask @Inject constructor(
         productFlavors = parameters.productFlavors.get(),
       )
       val kmpSourceGraph = parameters.kmpSourceGraph.orNull?.fromJson<SourceGraph>()
+      val kmpCompilations = parameters.kmpCompilations.fromNullableJsonSet<KmpCompilation>()
 
       val bundles = Bundles.of(
         projectPath = projectPath,
@@ -246,6 +256,7 @@ public abstract class ComputeAdviceTask @Inject constructor(
         projectType = projectType,
         configurationNames = configurationNames,
         kmpSourceGraph = kmpSourceGraph,
+        kmpCompilations = kmpCompilations,
         isKaptApplied = isKaptApplied,
       )
 
@@ -330,6 +341,7 @@ internal class DependencyAdviceBuilder(
   private val projectType: ProjectType,
   private val configurationNames: ConfigurationNames,
   private val kmpSourceGraph: SourceGraph?,
+  private val kmpCompilations: Set<KmpCompilation>?,
   private val isKaptApplied: Boolean,
 ) {
 
@@ -475,6 +487,7 @@ internal class DependencyAdviceBuilder(
       configurationNames = configurationNames,
       explicitSourceSets = explicitSourceSets,
       kmpSourceGraph = kmpSourceGraph,
+      kmpCompilation = kmpCompilations,
       isKaptApplied = isKaptApplied,
     ).of(projectType)
   }
