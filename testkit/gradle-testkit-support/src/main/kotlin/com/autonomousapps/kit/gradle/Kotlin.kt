@@ -27,8 +27,8 @@ public class Kotlin @JvmOverloads constructor(
   override fun render(scribe: Scribe): String = scribe.block(this) { s ->
     jvmToolchain?.render(s)
     jvmTarget?.render(s)
-    androidTarget?.render(s)
     nativeTargets.forEach { it.render(s) }
+    androidTarget?.render(s)
     hierarchyTemplate?.render(s)
     sourceSets?.render(s)
   }
