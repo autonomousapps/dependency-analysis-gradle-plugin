@@ -896,7 +896,7 @@ internal class ProjectPlugin(private val project: Project) {
 
   /**
    * Subproject tasks are registered here. This function is called in a loop, once for each Android variant & source
-   * set, or Java source set.
+   * set, Java source set, or KMP compilation.
    */
   private fun Project.analyzeDependencies(dependencyAnalyzer: DependencyAnalyzer) {
     configureAggregationTasks()
