@@ -442,6 +442,7 @@ internal abstract class AbstractDependencyAnalyzer(
       t.testInstrumentationRunner.set(testInstrumentationRunner)
       // Optional: only exists for KMP projects.
       findKmpSourcesTask?.let { t2 -> t.kmpSourceGraph.set(t2.flatMap { it.outputGraph }) }
+      t.hasRuntime.set(runtimeConfigurationName != null)
 
       t.output.set(outputPaths.syntheticProjectPath)
     }

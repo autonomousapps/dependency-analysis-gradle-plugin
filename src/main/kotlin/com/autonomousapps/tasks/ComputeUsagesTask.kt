@@ -174,6 +174,9 @@ private class GraphVisitor(
 
   private val primarySourceKind = project.sourceKind
   private val kmpSourceGraph = project.kmpSourceGraph?.graph
+
+  // Certain parts of the analysis aren't relevant if there's no runtime (KMP/native)
+  private val hasRuntime = project.hasRuntime
   private val kmpSourceSetNameMatcher = KmpSourceSetNameMatcher(kmpSourceGraph, primarySourceKind)
   val reportsBuilder = DependencyTraceReports(
     buildType = project.buildType,
@@ -218,23 +221,31 @@ private class GraphVisitor(
     dependency.capabilities.values.forEach { capability ->
       when (capability) {
         is AndroidLinterCapability -> {
-          isLintJar = capability.isLintJar
-          reportsBuilder.reason(
-            context.project.sourceKind,
-            dependencyCoordinates,
-            Kind.DEPENDENCY,
-            Reason.LintJar.of(capability.lintRegistry)
-          )
+          // This analysis isn't relevant if there's no runtime (KMP/native)
+          if (hasRuntime) {
+            isLintJar = capability.isLintJar
+            reportsBuilder.reason(
+              context.project.sourceKind,
+              dependencyCoordinates,
+              Kind.DEPENDENCY,
+              Reason.LintJar.of(capability.lintRegistry)
+            )
+          }
         }
 
-        is AndroidManifestCapability -> isRuntimeAndroid = isRuntimeAndroid(dependencyCoordinates, capability)
-        is AndroidAssetCapability -> usesAssets = usesAssets(dependencyCoordinates, capability, context)
+        // This analysis isn't relevant if there's no runtime (KMP/native)
+        is AndroidManifestCapability -> isRuntimeAndroid = hasRuntime && isRuntimeAndroid(dependencyCoordinates, capability)
+
+        // This analysis isn't relevant if there's no runtime (KMP/native)
+        is AndroidAssetCapability -> usesAssets = hasRuntime && usesAssets(dependencyCoordinates, capability, context)
+
         is AndroidResCapability -> {
           usesResBySource = usesResBySource(dependencyCoordinates, capability, context)
 
           val result = usesResByRes(dependencyCoordinates, capability, context)
           usesResByResCompileTime = result.usesForCompileTime
-          usesResByResRuntime = result.usesForRuntime
+          // This analysis isn't relevant if there's no runtime (KMP/native)
+          usesResByResRuntime = hasRuntime && result.usesForRuntime
         }
 
         is AnnotationProcessorCapability -> {
@@ -247,9 +258,10 @@ private class GraphVisitor(
             checkBinaryCompatibility(dependencyCoordinates, context)
           }
 
+          // This analysis isn't relevant if there's no runtime (KMP/native)
           // We want to track this in addition to tracking one of the below, so it's not part of the same if/else-if
           // chain.
-          if (containsAndroidTestInstrumentationRunner(dependencyCoordinates, capability, context)) {
+          if (hasRuntime && containsAndroidTestInstrumentationRunner(dependencyCoordinates, capability, context)) {
             usesTestInstrumentationRunner = true
           }
 
@@ -303,7 +315,8 @@ private class GraphVisitor(
           }
           isCompileOnlyCandidate = capability.isAnnotations
 
-          if (capability.reflectiveAccesses.isNotEmpty()) {
+          // This analysis isn't relevant if there's no runtime (KMP/native)
+          if (hasRuntime && capability.reflectiveAccesses.isNotEmpty()) {
             // TODO(tsr): it's possible the sourceKind is wrong for KMP here, as it refers to the compilation target and
             //  not any actual source set, but let's see what happens.
             reportsBuilder.reason(
@@ -338,45 +351,54 @@ private class GraphVisitor(
         }
 
         is ServiceLoaderCapability -> {
-          val providers = capability.providerClasses
-          hasServiceLoader = providers.isNotEmpty()
-          // TODO(tsr): it's possible the sourceKind is wrong for KMP here, as it refers to the compilation target and
-          //  not any actual source set, but let's see what happens. The issue in this case is
-          //  `capability.providerClasses` doesn't track originating source set.
-          reportsBuilder.reason(
-            context.project.sourceKind,
-            dependencyCoordinates,
-            Kind.DEPENDENCY,
-            Reason.ServiceLoader(providers)
-          )
+          // This analysis isn't relevant if there's no runtime (KMP/native)
+          if (hasRuntime) {
+            val providers = capability.providerClasses
+            hasServiceLoader = providers.isNotEmpty()
+            // TODO(tsr): it's possible the sourceKind is wrong for KMP here, as it refers to the compilation target and
+            //  not any actual source set, but let's see what happens. The issue in this case is
+            //  `capability.providerClasses` doesn't track originating source set.
+            reportsBuilder.reason(
+              context.project.sourceKind,
+              dependencyCoordinates,
+              Kind.DEPENDENCY,
+              Reason.ServiceLoader(providers)
+            )
+          }
         }
 
         is NativeLibCapability -> {
-          val fileNames = capability.fileNames
-          hasNativeLib = fileNames.isNotEmpty()
-          // TODO(tsr): it's possible the sourceKind is wrong for KMP here, as it refers to the compilation target and
-          //  not any actual source set, but let's see what happens. The issue in this case is
-          //  `capability.fileNames` doesn't track originating source set.
-          reportsBuilder.reason(
-            context.project.sourceKind,
-            dependencyCoordinates,
-            Kind.DEPENDENCY,
-            Reason.NativeLib(fileNames)
-          )
+          // This analysis isn't relevant if there's no runtime (KMP/native)
+          if (hasRuntime) {
+            val fileNames = capability.fileNames
+            hasNativeLib = fileNames.isNotEmpty()
+            // TODO(tsr): it's possible the sourceKind is wrong for KMP here, as it refers to the compilation target and
+            //  not any actual source set, but let's see what happens. The issue in this case is
+            //  `capability.fileNames` doesn't track originating source set.
+            reportsBuilder.reason(
+              context.project.sourceKind,
+              dependencyCoordinates,
+              Kind.DEPENDENCY,
+              Reason.NativeLib(fileNames)
+            )
+          }
         }
 
         is SecurityProviderCapability -> {
-          val providers = capability.securityProviders
-          hasSecurityProvider = providers.isNotEmpty()
-          // TODO(tsr): it's possible the sourceKind is wrong for KMP here, as it refers to the compilation target and
-          //  not any actual source set, but let's see what happens. The issue in this case is
-          //  `capability.securityProviders` doesn't track originating source set.
-          reportsBuilder.reason(
-            context.project.sourceKind,
-            dependencyCoordinates,
-            Kind.DEPENDENCY,
-            Reason.SecurityProvider(providers)
-          )
+          // This analysis isn't relevant if there's no runtime (KMP/native)
+          if (hasRuntime) {
+            val providers = capability.securityProviders
+            hasSecurityProvider = providers.isNotEmpty()
+            // TODO(tsr): it's possible the sourceKind is wrong for KMP here, as it refers to the compilation target and
+            //  not any actual source set, but let's see what happens. The issue in this case is
+            //  `capability.securityProviders` doesn't track originating source set.
+            reportsBuilder.reason(
+              context.project.sourceKind,
+              dependencyCoordinates,
+              Kind.DEPENDENCY,
+              Reason.SecurityProvider(providers)
+            )
+          }
         }
       }
     }
@@ -439,12 +461,7 @@ private class GraphVisitor(
         usesInlineMember -> reportsBuilder.bucket(dependencyCoordinates, Kind.DEPENDENCY, Bucket.IMPL)
         isLintJar -> reportsBuilder.bucket(dependencyCoordinates, Kind.DEPENDENCY, Bucket.RUNTIME_ONLY)
         isRuntimeAndroid -> reportsBuilder.bucket(dependencyCoordinates, Kind.DEPENDENCY, Bucket.RUNTIME_ONLY)
-        usesTestInstrumentationRunner -> reportsBuilder.bucket(
-          dependencyCoordinates,
-          Kind.DEPENDENCY,
-          Bucket.RUNTIME_ONLY
-        )
-
+        usesTestInstrumentationRunner -> reportsBuilder.bucket(dependencyCoordinates, Kind.DEPENDENCY, Bucket.RUNTIME_ONLY)
         usesAssets -> reportsBuilder.bucket(dependencyCoordinates, Kind.DEPENDENCY, Bucket.RUNTIME_ONLY)
         hasServiceLoader -> reportsBuilder.bucket(dependencyCoordinates, Kind.DEPENDENCY, Bucket.RUNTIME_ONLY)
         hasSecurityProvider -> reportsBuilder.bucket(dependencyCoordinates, Kind.DEPENDENCY, Bucket.RUNTIME_ONLY)

@@ -40,6 +40,7 @@ internal data class ProjectVariant(
   val testInstrumentationRunner: String?,
   val excludedIdentifiers: Set<ExcludedIdentifier>,
   val kmpSourceGraph: SourceGraph?,
+  val hasRuntime: Boolean,
 ) {
 
   val codeSource: List<CodeSource> by unsafeLazy {

@@ -123,6 +123,13 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
   @get:InputFile
   public abstract val kmpSourceGraph: RegularFileProperty
 
+  /**
+   * In the case of KMP/native compilations, there is no concept of a separate runtime, and this influences usages
+   * analysis. No dependency can be [com.autonomousapps.model.internal.declaration.Bucket.RUNTIME_ONLY].
+   */
+  @get:Input
+  public abstract val hasRuntime: Property<Boolean>
+
   @get:OutputFile
   public abstract val output: RegularFileProperty
 
@@ -145,6 +152,8 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
       it.androidAssetsSource.set(androidAssetsSource)
       it.testInstrumentationRunner.set(testInstrumentationRunner)
       it.kmpSourceGraph.set(kmpSourceGraph)
+      it.hasRuntime.set(hasRuntime)
+
       it.output.set(output)
     }
   }
@@ -173,6 +182,7 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
     public val androidAssetsSource: RegularFileProperty
     public val testInstrumentationRunner: Property<String>
     public val kmpSourceGraph: RegularFileProperty
+    public val hasRuntime: Property<Boolean>
 
     public val output: RegularFileProperty
   }
@@ -194,6 +204,7 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
       val androidAssetsSource = parameters.androidAssetsSource.fromNullableJsonSet<AndroidAssetSource>()
       val testInstrumentationRunner = parameters.testInstrumentationRunner.orNull
       val kmpSourceGraph = parameters.kmpSourceGraph.orNull?.fromJson<SourceGraph>()
+      val hasRuntime = parameters.hasRuntime.get()
       val excludedIdentifiers = parameters.excludedIdentifiers.fromJsonSet<ExcludedIdentifier>()
 
       explodedBytecode.forEach { bytecode ->
@@ -293,6 +304,7 @@ public abstract class SynthesizeProjectViewTask @Inject constructor(
         testInstrumentationRunner = testInstrumentationRunner?.intern(),
         excludedIdentifiers = excludedIdentifiers,
         kmpSourceGraph = kmpSourceGraph,
+        hasRuntime = hasRuntime,
       )
 
       output.bufferWriteJson(projectVariant, compress = true)
