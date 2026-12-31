@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.autonomousapps.extension
 
+import com.autonomousapps.internal.unsafeLazy
 import org.gradle.api.Named
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.model.ObjectFactory
@@ -36,16 +37,22 @@ public abstract class BundleHandler @Inject constructor(
 ) : Named {
 
   internal companion object {
-    val KMP_TARGETS = listOf(
-      "android",
-      "desktop",
-      "jvm",
-      // klib stuff (yes, can be in either case)
-      "iosarm64",
-      "iosArm64",
-      "iossimulatorarm64",
-      "iosSimulatorArm64",
-    )
+    /**
+     * The KMP targets we support, as regexes, and treated as suffixes. For example, for the `android` target, the
+     * suffix in regex form is `"-android$"`.
+     */
+    val KMP_TARGETS: List<Regex> by unsafeLazy {
+      listOf(
+        "android",
+        "desktop",
+        "jvm",
+        "iosarm64",
+        "iossimulatorarm64",
+        "macosarm64",
+        "iosx64",
+        "linuxx64",
+      ).map { target -> Regex("-$target$", RegexOption.IGNORE_CASE) }
+    }
   }
 
   /**
@@ -117,11 +124,11 @@ public abstract class BundleHandler @Inject constructor(
   }
 
   // Hacky way to handle implicit KMP bundles. This is why `TestDependenciesSpec.bundles work for test dependencies`
-  // passes.
+  // passes, for example.
   private fun maybeAddSuffixes(identifier: String) {
-    KMP_TARGETS.forEach { target ->
-      if (!identifier.endsWith("-$target")) {
-        include("^$identifier-$target$".toRegex())
+    KMP_TARGETS.forEach { regex ->
+      if (!regex.containsMatchIn(identifier)) {
+        include("^$identifier$regex".toRegex(RegexOption.IGNORE_CASE))
       }
     }
   }
