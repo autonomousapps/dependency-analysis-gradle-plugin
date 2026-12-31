@@ -56,9 +56,7 @@ internal class Bundles private constructor(
 
   fun findParent(coordinates: Coordinates): Coordinates? = parentPointers[coordinates]
 
-  fun hasParent(coordinates: Coordinates): Boolean {
-    return findParent(coordinates) != null
-  }
+  fun hasParent(coordinates: Coordinates): Boolean = findParent(coordinates) != null
 
   // TODO(tsr): this could be more computationally efficient, I think
   // TODO(tsr): absolutely add unit tests for this
@@ -351,15 +349,15 @@ internal class Bundles private constructor(
               ?.let { child -> bundles[parentNode] = child }
           }
 
-          fun implicitKmpBundleFor(target: String) {
-            val candidate = "${parentNode.identifier}-${target}"
+          fun implicitKmpBundleFor(targetSuffix: Regex) {
+            val candidate = "${parentNode.identifier}${targetSuffix}".toRegex(RegexOption.IGNORE_CASE)
             view.graph.children(parentNode)
               .find { child -> child.matches(candidate) }
               ?.let { child -> bundles[parentNode] = child }
           }
 
           // Implicit KMP bundles supported targets (inverse form compared to ktx)
-          KMP_TARGETS.forEach { target -> implicitKmpBundleFor(target) }
+          KMP_TARGETS.forEach { targetSuffix -> implicitKmpBundleFor(targetSuffix) }
         }
 
         // handle Gradle plugin marker artifacts buried in the graph
@@ -377,12 +375,11 @@ internal class Bundles private constructor(
             bundles.setPrimary(markerArtifact, plugin)
           }
 
-        fun implicitKmpPrimaryFor(target: String) {
-          val suffix = "-$target"
+        fun implicitKmpPrimaryFor(targetSuffix: Regex) {
           view.graph.nodes()
-            .filter { node -> node.identifier.endsWith(suffix) }
+            .filter { node -> targetSuffix.containsMatchIn(node.identifier) }
             .mapNotNull { candidate ->
-              val kmpIdentifier = candidate.identifier.substringBeforeLast(suffix)
+              val kmpIdentifier = candidate.identifier.substring(0, targetSuffix.indexOf(candidate.identifier))
               val kmp = candidate.copy(
                 kmpIdentifier,
                 GradleVariantIdentification(setOf(kmpIdentifier), candidate.gradleVariantIdentification.attributes),
@@ -399,12 +396,17 @@ internal class Bundles private constructor(
         }
 
         // Find implicit bundles buried in the graph
-        KMP_TARGETS.forEach { target -> implicitKmpPrimaryFor(target) }
+        KMP_TARGETS.forEach { targetSuffix -> implicitKmpPrimaryFor(targetSuffix) }
       }
 
       return bundles
     }
   }
+}
+
+private fun Regex.indexOf(str: String): Int {
+  val matchResult = find(str) ?: error("No match found with regex '$this' and string '$str'.")
+  return matchResult.range.first
 }
 
 internal fun Coordinates.matches(primaryId: String): Boolean {
