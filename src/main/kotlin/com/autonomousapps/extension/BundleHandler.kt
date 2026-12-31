@@ -35,6 +35,19 @@ public abstract class BundleHandler @Inject constructor(
   objects: ObjectFactory,
 ) : Named {
 
+  internal companion object {
+    val KMP_TARGETS = listOf(
+      "android",
+      "desktop",
+      "jvm",
+      // klib stuff (yes, can be in either case)
+      "iosarm64",
+      "iosArm64",
+      "iossimulatorarm64",
+      "iosSimulatorArm64",
+    )
+  }
+
   /**
    * The unique name for this bundle.
    */
@@ -99,15 +112,17 @@ public abstract class BundleHandler @Inject constructor(
    * Include all supplied dependencies as a single logical dependency.
    */
   public fun includeDependency(identifier: String) {
-    include("^$identifier\$")
+    include("^$identifier$")
+    maybeAddSuffixes(identifier)
+  }
 
-    // Hacky way to handle implicit KMP bundles. This is why `TestDependenciesSpec.bundles work for test dependencies`
-    // passes.
-    if (!identifier.endsWith("-jvm")) {
-      include("^$identifier-jvm\$")
-    }
-    if (!identifier.endsWith("-android")) {
-      include("^$identifier-android\$")
+  // Hacky way to handle implicit KMP bundles. This is why `TestDependenciesSpec.bundles work for test dependencies`
+  // passes.
+  private fun maybeAddSuffixes(identifier: String) {
+    KMP_TARGETS.forEach { target ->
+      if (!identifier.endsWith("-$target")) {
+        include("^$identifier-$target$".toRegex())
+      }
     }
   }
 

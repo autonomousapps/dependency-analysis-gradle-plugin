@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.autonomousapps.internal
 
+import com.autonomousapps.extension.BundleHandler.Companion.KMP_TARGETS
 import com.autonomousapps.extension.DependenciesHandler.SerializableBundles
 import com.autonomousapps.graph.Graphs.children
 import com.autonomousapps.graph.Graphs.reachableNodes
@@ -55,7 +56,9 @@ internal class Bundles private constructor(
 
   fun findParent(coordinates: Coordinates): Coordinates? = parentPointers[coordinates]
 
-  fun hasParent(coordinates: Coordinates): Boolean = findParent(coordinates) != null
+  fun hasParent(coordinates: Coordinates): Boolean {
+    return findParent(coordinates) != null
+  }
 
   // TODO(tsr): this could be more computationally efficient, I think
   // TODO(tsr): absolutely add unit tests for this
@@ -251,15 +254,6 @@ internal class Bundles private constructor(
   companion object {
     private const val GRADLE_PLUGIN_MARKER_SUFFIX = ".gradle.plugin"
 
-    private val TARGETS = listOf(
-      "android",
-      "desktop",
-      "jvm",
-      // klib stuff (yes, can be in either case)
-      "iosarm64", "iosArm64",
-      "iossimulatorarm64", "iosSimulatorArm64",
-    )
-
     fun of(
       projectPath: String,
       dependencyGraph: Map<String, DependencyGraphView>,
@@ -365,7 +359,7 @@ internal class Bundles private constructor(
           }
 
           // Implicit KMP bundles supported targets (inverse form compared to ktx)
-          TARGETS.forEach { target -> implicitKmpBundleFor(target) }
+          KMP_TARGETS.forEach { target -> implicitKmpBundleFor(target) }
         }
 
         // handle Gradle plugin marker artifacts buried in the graph
@@ -405,7 +399,7 @@ internal class Bundles private constructor(
         }
 
         // Find implicit bundles buried in the graph
-        TARGETS.forEach { target -> implicitKmpPrimaryFor(target) }
+        KMP_TARGETS.forEach { target -> implicitKmpPrimaryFor(target) }
       }
 
       return bundles
